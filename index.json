@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Reverse Master",
+    "zh": "逆向练习场"
+  },
+  "description": {
+    "en": "AI-authored reverse-engineering practice for DeepSeek Harness.",
+    "zh": "DeepSeek Harness 的 AI 出题逆向练习场。"
+  },
+  "metadata": {
+    "categories": {
+      "reversing": {
+        "title": {
+          "en": "Reversing",
+          "zh": "逆向工程"
+        }
+      }
+    },
+    "labels": {
+      "ctf": {
+        "title": {
+          "en": "CTF",
+          "zh": "CTF"
+        }
+      },
+      "crack": {
+        "title": {
+          "en": "Cracking",
+          "zh": "软件破解"
+        }
+      },
+      "malware": {
+        "title": {
+          "en": "Malware analysis",
+          "zh": "恶意代码"
+        }
+      },
+      "pwn": {
+        "title": {
+          "en": "Pwn",
+          "zh": "漏洞挖掘"
+        }
+      },
+      "apk": {
+        "title": {
+          "en": "APK",
+          "zh": "APK"
+        }
+      },
+      "ai": {
+        "title": {
+          "en": "AI authored",
+          "zh": "AI 出题"
+        }
+      }
+    },
+    "sortKeys": {
+      "github_stars": {
+        "title": {
+          "en": "GitHub stars",
+          "zh": "GitHub 星标"
+        },
+        "order": "desc"
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-reverse-master",
+      "title": {
+        "en": "Reverse Master",
+        "zh": "逆向练习场"
+      },
+      "description": {
+        "en": "AI writes and compiles the target, you break it: CTF reversing, cracking, malware analysis, binary exploitation and APK; unlimited levels, difficulty-based experience and hint decay.",
+        "zh": "AI 现场写出并编译程序来出题，你负责攻破它：CTF 逆向、软件破解、恶意代码分析、二进制漏洞挖掘与 APK；等级无上限，按难度结算经验，提示越多经验越少。"
+      },
+      "icon": "icons/reverse-master.svg",
+      "author": "ShinLee666",
+      "homepage": "https://github.com/ShinLee666/dsh-ggs-reverse-master#readme",
+      "repository": {
+        "url": "https://github.com/ShinLee666/dsh-ggs-reverse-master"
+      },
+      "metadata": {
+        "category": "reversing",
+        "labels": [
+          "ctf",
+          "crack",
+          "malware",
+          "pwn",
+          "apk",
+          "ai"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1796278248,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ShinLee666/dsh-ggs-reverse-master",
+            "commit": "b5f031768541b1b98e1d07a4fc2e747998049973"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
+        }
+      ]
+    }
+  ]
+}
