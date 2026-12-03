@@ -19,10 +19,10 @@ AI 出题的逆向练习插件：侧栏一个页面，AI 现场写出并编译�
 dsh plugin --profile <profile> add github:ShinLee666/dsh-ggs-reverse-master
 ```
 
-或在 Web 端 **Plugins → Discover** 里添加插件索引源，再一键安装：
+或在 Web 端 **Plugins → Discover → Add index source** 里添加插件索引，再一键安装：
 
 ```text
-https://raw.githubusercontent.com/ShinLee666/dsh-ggs-reverse-master/main/index.json
+https://shinlee666.github.io/dsh-ggs-reverse-master/index.json
 ```
 
 安装后重启（或刷新页面），侧栏出现「逆向练习」入口。
