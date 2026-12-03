@@ -1,0 +1,20 @@
+# Reverse-practice arena bundle: the Host arena (profile, experience, programs,
+# problems, hints, grading tool) plus the browser page behind the sidebar's
+# reverse-practice entry.
+- insert:
+    - id: reverse-master
+      name: 'dsh-reverse-master'
+      config:
+        # Optional data directory. Empty keeps the default under $DSH_HOME/reverse-master.
+        dataRoot: ''
+        # Defaults merged into the user's saved configuration; the user edits and
+        # persists them from the page or through the reverse_master tool.
+        config:
+          trustDir: ''
+          sampleDir: ''
+          workDir: ''
+          # Machine-specific paths stay empty so every install configures its own.
+          vmwarePath: ''
+          vmwareVmx: ''
+          emulatorPath: ''
+          adbPath: ''

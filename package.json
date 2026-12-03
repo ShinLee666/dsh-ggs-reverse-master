@@ -1,0 +1,65 @@
+{
+  "name": "dsh-reverse-master",
+  "version": "1.0.0",
+  "description": "Reverse-practice arena: AI-authored problems over CTF reversing, software cracking, malware analysis, binary exploitation, APK reversing and APK cracking, with unlimited levels, difficulty-based experience, hint decay, solve records and toolchain detection.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "catalog.js",
+    "state.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "deepseek-harness",
+    "reverse-engineering",
+    "ctf",
+    "crackme",
+    "malware-analysis",
+    "binary-exploitation",
+    "apk"
+  ],
+  "license": "MIT",
+  "engines": {
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShinLee666/dsh-ggs-reverse-master.git"
+  },
+  "homepage": "https://github.com/ShinLee666/dsh-ggs-reverse-master#readme",
+  "bugs": {
+    "url": "https://github.com/ShinLee666/dsh-ggs-reverse-master/issues"
+  },
+  "icon": "./icon.svg",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-api-session-controller"
+      ]
+    }
+  }
+}

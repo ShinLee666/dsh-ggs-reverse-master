@@ -1,0 +1,7 @@
+node_modules/
+.dsh-doc-listing.txt
+.plugin-market-cache/
+*.log
+state.json
+samples/
+workspace/

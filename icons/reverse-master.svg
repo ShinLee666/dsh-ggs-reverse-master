@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" role="img" aria-label="Reverse practice">
+  <defs>
+    <linearGradient id="rm-ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6ee7ff"/>
+      <stop offset="1" stop-color="#3b82f6"/>
+    </linearGradient>
+  </defs>
+  <circle cx="18" cy="18" r="12" fill="none" stroke="url(#rm-ring)" stroke-width="2.6"/>
+  <g stroke="url(#rm-ring)" stroke-width="2.4" stroke-linecap="round">
+    <path d="M18 3.5v3.2"/>
+    <path d="M18 29.3v3.2"/>
+    <path d="M3.5 18h3.2"/>
+    <path d="M29.3 18h3.2"/>
+  </g>
+  <path d="M23.6 6.2 L20.4 14.6 L23.8 17.2 L17.6 21.4 L20.6 24.6 L16.4 30.4" fill="none" stroke="#ffb547" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="18" cy="18" r="2.6" fill="#ffb547"/>
+</svg>
