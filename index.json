@@ -96,11 +96,11 @@
       "versions": [
         {
           "version": "1.0.0",
-          "publishTimestamp": 1796278248,
+          "publishTimestamp": 1796281493,
           "source": {
             "type": "git",
             "url": "https://github.com/ShinLee666/dsh-ggs-reverse-master",
-            "commit": "b5f031768541b1b98e1d07a4fc2e747998049973"
+            "commit": "d17fab98c56d775db43fe5e19be1114251be35b0"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
