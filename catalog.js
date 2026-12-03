@@ -148,22 +148,26 @@ export function awardedXp(input) {
  * keeps the last title, which is what "无上限" means for the称号.
  */
 export const TITLE_TIERS = [
-  { min: 1, max: 2, title: '逆向学徒' },
-  { min: 3, max: 5, title: '逆向新锐' },
-  { min: 6, max: 8, title: '逆向好手' },
-  { min: 9, max: 12, title: '逆向老手' },
-  { min: 13, max: 16, title: '逆向专家' },
-  { min: 17, max: 21, title: '逆向大师' },
-  { min: 22, max: 28, title: '逆向宗师' },
-  { min: 29, max: 36, title: '逆向传说' },
-  { min: 37, max: 2147483, title: '逆向神话' },
+  { min: 1, max: 2, title: '逆向学徒', en: 'Reverse Apprentice' },
+  { min: 3, max: 5, title: '逆向新锐', en: 'Rising Reverser' },
+  { min: 6, max: 8, title: '逆向好手', en: 'Skilled Reverser' },
+  { min: 9, max: 12, title: '逆向老手', en: 'Veteran Reverser' },
+  { min: 13, max: 16, title: '逆向专家', en: 'Reverse Expert' },
+  { min: 17, max: 21, title: '逆向大师', en: 'Reverse Master' },
+  { min: 22, max: 28, title: '逆向宗师', en: 'Reverse Grandmaster' },
+  { min: 29, max: 36, title: '逆向传说', en: 'Living Legend' },
+  { min: 37, max: 2147483, title: '逆向神话', en: 'Reverse Myth' },
 ]
 
-/** Title for one level. */
-export function titleOf(level) {
+/**
+ * Title for one level.
+ * @param {number} level - level number.
+ * @param {'zh'|'en'} [lang] - display language.
+ */
+export function titleOf(level, lang = 'zh') {
   const value = Math.max(1, Math.round(Number(level) || 1))
-  const tier = TITLE_TIERS.find(item => value >= item.min && value <= item.max)
-  return tier?.title ?? TITLE_TIERS[TITLE_TIERS.length - 1].title
+  const tier = TITLE_TIERS.find(item => value >= item.min && value <= item.max) ?? TITLE_TIERS[TITLE_TIERS.length - 1]
+  return lang === 'en' ? tier.en : tier.title
 }
 
 /** Default progression rule: growth is the per-level ratio the user asked for. */
@@ -200,6 +204,7 @@ export function levelAt(xp, rule = LEVEL_RULE) {
   return {
     level,
     title: titleOf(level),
+    titleEn: titleOf(level, 'en'),
     into,
     need,
     nextLevelAt: total + (need - into),
@@ -212,7 +217,7 @@ export function levelAt(xp, rule = LEVEL_RULE) {
  * @param {object} rule - progression rule.
  * @param {number} from - first level to describe.
  * @param {number} [count] - how many rows.
- * @returns {Array<{level:number, title:string, need:number, from:number}>} ladder rows.
+ * @returns {Array<{level:number, title:string, titleEn:string, need:number, from:number}>} ladder rows.
  */
 export function levelLadder(rule, from, count = 8) {
   const rows = []
@@ -221,7 +226,7 @@ export function levelLadder(rule, from, count = 8) {
   for (let index = 0; index < count; index += 1) {
     const level = from + index
     const need = levelNeed(level, rule)
-    rows.push({ level, title: titleOf(level), need, from: cumulative })
+    rows.push({ level, title: titleOf(level), titleEn: titleOf(level, 'en'), need, from: cumulative })
     cumulative += need
   }
   return rows

@@ -1,4 +1,8 @@
 <p align="center">
+  <a href="README.en.md">English</a> ｜ <b>简体中文</b>
+</p>
+
+<p align="center">
   <img src="docs/assets/speedcoding-banner.jpg" alt="SPEEDCoding 电子取证" width="100%">
 </p>
 
@@ -6,14 +10,16 @@
 
 <p align="center">
   AI 现场写出并编译真实程序来出题，你攻破它，AI 真实审计后按难度与提示结算经验。<br>
-  六个方向 · 四十多种语言 · 等级无上限 · 解题记录驱动难度上涨
+  六个方向 · 四十多种语言 · 等级无上限 · 解题记录驱动难度上涨 · 界面中英切换
 </p>
 
 <p align="center">
   <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/stargazers"><img src="https://img.shields.io/github/stars/ShinLee666/dsh-ggs-reverse-master?style=social" alt="GitHub stars"></a>
+  <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/releases"><img src="https://img.shields.io/github/v/release/ShinLee666/dsh-ggs-reverse-master?sort=semver" alt="Release"></a>
   <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ShinLee666/dsh-ggs-reverse-master" alt="License"></a>
   <img src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4f46e5" alt="DSH version">
   <img src="https://img.shields.io/badge/platform-Web-0ea5e9" alt="Platform">
+  <img src="https://img.shields.io/badge/i18n-%E4%B8%AD%E6%96%87%20%2F%20English-0ea5e9" alt="i18n">
   <a href="https://shinlee666.github.io/dsh-ggs-reverse-master/index.json"><img src="https://img.shields.io/badge/index-Live-22c55e" alt="Plugin index"></a>
 </p>
 
@@ -30,6 +36,7 @@
 - **难度会跟着你涨**：AI 读你的解题记录，按最近平均分、最高难度和薄弱方向给下一题定档。
 - **提示是要付费的**：每要一次提示，这题经验 ×0.78，最低 ×0.15 —— 想拿高分就自己啃。
 - **经验只由工具发放**：插件在 Host 端算账，页面和对话共享同一份状态，改不了数字。
+- **中英双语**：页面右上角一键切换，默认中文，选择会记住。
 
 ## 界面预览
 
@@ -37,9 +44,11 @@
 
 | 概览：档案、经验规则与方向进度 | 题目：按方向 / 状态筛选，支持提示与提交 |
 | :---: | :---: |
-| ![概览](docs/screenshots/01-overview.png) | ![题目](docs/screenshots/02-problems.png) |
+| ![概览](docs/screenshots/zh/01-overview.png) | ![题目](docs/screenshots/zh/02-problems.png) |
 | **程序**：一个程序可以出多道题，记录语言与编译方式 | **工具链**：探测本机编译器与逆向工具，缺什么补什么 |
-| ![程序](docs/screenshots/03-programs.png) | ![工具链](docs/screenshots/04-tools.png) |
+| ![程序](docs/screenshots/zh/03-programs.png) | ![工具链](docs/screenshots/zh/04-tools.png) |
+
+<sub>英文界面截图见 [English README](README.en.md)。</sub>
 
 ## 快速开始
 
@@ -76,6 +85,7 @@ dsh plugin --profile <profile> add /path/to/dsh-ggs-reverse-master
 3. 卡住了点「要提示」，AI 给一条线索（这题经验会打折）。
 4. 做完点「提交评分」并附上答案或源码路径：AI 在题目目录 / 虚拟机 / 模拟器里真实复现，再结算经验。
 5. 「工具链」页补齐缺失的编译器或逆向工具，之后就能出对应语言的题。
+6. 右上角 `EN / 中文` 可随时切换界面语言，默认中文。
 
 ## 功能
 
@@ -104,14 +114,19 @@ dsh plugin --profile <profile> add /path/to/dsh-ggs-reverse-master
 - 汇编（NASM）这类宿主没有的工具链，自动归到 Kali 虚拟机内编译。
 - 一键启动 VMware（`pwn-vm`）、Kali、安卓模拟器，或执行 `adb devices`。
 
+### 中英双语
+
+- 页面内独立开关，不跟随系统语言，默认中文，选择写入本机 `localStorage`。
+- 界面文案、等级称号、方向名、难度档位、工具链表单、发给 AI 的提示词都会同步切换。
+
 ## 结构
 
 ```text
-dsh-reverse-master/
+dsh-ggs-reverse-master/
 ├── index.js            Host 插件：reverse_master 工具、系统提示、/reverse-master RPC
 ├── state.js            持久化：档案、经验账本、程序、题目、提示、提交记录、配置、环境探测
 ├── catalog.js          静态数据：六个方向、五档难度、40+ 语言、等级与经验公式
-├── client.js           浏览器页面：侧栏入口与五个标签页
+├── client.js           浏览器页面：侧栏入口与五个标签页（中英切换）
 ├── cordis.patch.yml    插件行（dataRoot 与默认配置）
 ├── index.json          插件市场索引（Discover 页读取）
 ├── icons/  locale/  docs/

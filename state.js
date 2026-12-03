@@ -99,62 +99,69 @@ export const CONFIG_SECTIONS = [
     id: 'dirs',
     title: '目录与信任区',
     description: '题目程序的落盘位置、学生提交源码的位置，以及恶意样本唯一允许存放的信任区。',
+    titleEn: 'Folders and trust',
+    descriptionEn: 'Where problem programs land, where source submissions live, and the only folder malware samples may be compiled into.',
     fields: [
-      { key: 'trustDir', label: '恶意样本信任区', kind: 'path', hint: '恶意代码分析题的样本编译后只放在这里，禁止在宿主机执行。留空则恶意题无法登记。' },
-      { key: 'sampleDir', label: '题目程序目录', kind: 'path', hint: 'AI 生成的程序、APK、源码默认输出到这里；留空则用数据目录下的 samples。' },
-      { key: 'workDir', label: '源码提交目录', kind: 'path', hint: '学生提交源码的根目录；留空则用数据目录下的 workspace。' },
+      { key: 'trustDir', label: '恶意样本信任区', kind: 'path', hint: '恶意代码分析题的样本编译后只放在这里，禁止在宿主机执行。留空则恶意题无法登记。', labelEn: 'Malware trust folder', hintEn: 'Malware-analysis samples compile only here and never run on the host. Leave it blank and malware problems cannot be registered.' },
+      { key: 'sampleDir', label: '题目程序目录', kind: 'path', hint: 'AI 生成的程序、APK、源码默认输出到这里；留空则用数据目录下的 samples。', labelEn: 'Problem program folder', hintEn: 'Generated programs, APKs and sources land here by default; blank uses samples/ under the data folder.' },
+      { key: 'workDir', label: '源码提交目录', kind: 'path', hint: '学生提交源码的根目录；留空则用数据目录下的 workspace。', labelEn: 'Source submission folder', hintEn: 'Root folder for source submissions; blank uses workspace/ under the data folder.' },
     ],
   },
   {
     id: 'vm',
     title: '虚拟机（漏洞挖掘 / 汇编）',
     description: 'pwn 类题目只在 pwn-vm 内运行与调试；主机没有的编译工具链（如 NASM）在 Kali 虚拟机内使用。',
+    titleEn: 'Virtual machines (pwn / assembly)',
+    descriptionEn: 'pwn problems run and get debugged only inside pwn-vm; toolchains the host lacks (such as NASM) are used inside the Kali guest.',
     fields: [
-      { key: 'vmwarePath', label: 'VMware 目录', kind: 'path', hint: 'VMware Workstation/Player 安装目录，用于启动虚拟机与 vmrun。' },
-      { key: 'vmwareVmx', label: 'pwn 虚拟机 .vmx', kind: 'path', hint: '漏洞挖掘题使用的虚拟机配置文件。' },
-      { key: 'vmName', label: 'pwn 虚拟机名称', kind: 'text', hint: '仅用于展示。' },
-      { key: 'vmUser', label: 'pwn 虚拟机账号', kind: 'text' },
-      { key: 'vmPass', label: 'pwn 虚拟机密码', kind: 'secret' },
-      { key: 'gdbPath', label: 'gdb / pwndbg 路径', kind: 'path', hint: '虚拟机内的 gdb 路径；留空则使用虚拟机自带。' },
-      { key: 'kaliVmx', label: 'Kali 虚拟机 .vmx', kind: 'path', hint: '宿主没有的编译工具链（NASM 汇编）在这里编译运行。' },
-      { key: 'kaliName', label: 'Kali 虚拟机名称', kind: 'text' },
-      { key: 'kaliUser', label: 'Kali 账号', kind: 'text' },
-      { key: 'kaliPass', label: 'Kali 密码', kind: 'secret' },
+      { key: 'vmwarePath', label: 'VMware 目录', kind: 'path', hint: 'VMware Workstation/Player 安装目录，用于启动虚拟机与 vmrun。', labelEn: 'VMware folder', hintEn: 'VMware Workstation/Player install folder, used to start the VM and vmrun.' },
+      { key: 'vmwareVmx', label: 'pwn 虚拟机 .vmx', kind: 'path', hint: '漏洞挖掘题使用的虚拟机配置文件。', labelEn: 'pwn VM .vmx', hintEn: 'Virtual-machine configuration used by binary-exploitation problems.' },
+      { key: 'vmName', label: 'pwn 虚拟机名称', kind: 'text', hint: '仅用于展示。', labelEn: 'pwn VM name', hintEn: 'Display only.' },
+      { key: 'vmUser', label: 'pwn 虚拟机账号', kind: 'text', labelEn: 'pwn VM account' },
+      { key: 'vmPass', label: 'pwn 虚拟机密码', kind: 'secret', labelEn: 'pwn VM password' },
+      { key: 'gdbPath', label: 'gdb / pwndbg 路径', kind: 'path', hint: '虚拟机内的 gdb 路径；留空则使用虚拟机自带。', labelEn: 'gdb / pwndbg path', hintEn: 'gdb path inside the guest; blank uses the guest default.' },
+      { key: 'kaliVmx', label: 'Kali 虚拟机 .vmx', kind: 'path', hint: '宿主没有的编译工具链（NASM 汇编）在这里编译运行。', labelEn: 'Kali .vmx', hintEn: 'Toolchains the host lacks (NASM assembly) build and run here.' },
+      { key: 'kaliName', label: 'Kali 虚拟机名称', kind: 'text', labelEn: 'Kali VM name' },
+      { key: 'kaliUser', label: 'Kali 账号', kind: 'text', labelEn: 'Kali account' },
+      { key: 'kaliPass', label: 'Kali 密码', kind: 'secret', labelEn: 'Kali password' },
     ],
   },
   {
     id: 'android',
     title: '安卓（APK 逆向与破解）',
+    titleEn: 'Android (APK reversing and cracking)',
     fields: [
-      { key: 'emulatorPath', label: '模拟器目录', kind: 'path' },
-      { key: 'adbPath', label: 'adb', kind: 'path', hint: '留空则在 PATH 中查找。' },
-      { key: 'apktoolPath', label: 'apktool', kind: 'path' },
-      { key: 'jadxPath', label: 'jadx', kind: 'path' },
-      { key: 'fridaPath', label: 'frida', kind: 'path' },
+      { key: 'emulatorPath', label: '模拟器目录', kind: 'path', labelEn: 'Emulator folder' },
+      { key: 'adbPath', label: 'adb', kind: 'path', hint: '留空则在 PATH 中查找。', labelEn: 'adb', hintEn: 'Blank probes PATH.' },
+      { key: 'apktoolPath', label: 'apktool', kind: 'path', labelEn: 'apktool' },
+      { key: 'jadxPath', label: 'jadx', kind: 'path', labelEn: 'jadx' },
+      { key: 'fridaPath', label: 'frida', kind: 'path', labelEn: 'frida' },
     ],
   },
   {
     id: 'tools',
     title: '逆向工具',
+    titleEn: 'Reversing tools',
     fields: [
-      { key: 'idaPath', label: 'IDA Pro', kind: 'path' },
-      { key: 'ghidraPath', label: 'Ghidra', kind: 'path' },
-      { key: 'x64dbgPath', label: 'x64dbg', kind: 'path' },
-      { key: 'radare2Path', label: 'radare2', kind: 'path' },
-      { key: 'binwalkPath', label: 'binwalk', kind: 'path' },
-      { key: 'pythonPath', label: 'Python（pwntools）', kind: 'path', hint: '留空则在 PATH 中查找。' },
+      { key: 'idaPath', label: 'IDA Pro', kind: 'path', labelEn: 'IDA Pro' },
+      { key: 'ghidraPath', label: 'Ghidra', kind: 'path', labelEn: 'Ghidra' },
+      { key: 'x64dbgPath', label: 'x64dbg', kind: 'path', labelEn: 'x64dbg' },
+      { key: 'radare2Path', label: 'radare2', kind: 'path', labelEn: 'radare2' },
+      { key: 'binwalkPath', label: 'binwalk', kind: 'path', labelEn: 'binwalk' },
+      { key: 'pythonPath', label: 'Python（pwntools）', kind: 'path', hint: '留空则在 PATH 中查找。', labelEn: 'Python (pwntools)', hintEn: 'Blank probes PATH.' },
     ],
   },
   {
     id: 'rules',
     title: '经验与等级规则',
+    titleEn: 'Experience and level rules',
     fields: [
-      { key: 'defaultDifficulty', label: '默认难度（1-5）', kind: 'number', min: 1, max: 5 },
-      { key: 'baseProblemXp', label: '基础经验（1★）', kind: 'number', min: 1, max: 1000, hint: '其余难度按 2.5 / 5 / 9 / 15 倍上涨。' },
-      { key: 'baseLevelXp', label: '1 级所需经验', kind: 'number', min: 1, max: 100000 },
-      { key: 'growth', label: '每级增长比例', kind: 'number', min: 1.01, max: 3, step: 0.01, hint: '升级需求 = 基础 × 比例^(等级-1)。' },
-      { key: 'hintDecay', label: '每次提示经验系数', kind: 'number', min: 0.1, max: 0.99, step: 0.01 },
-      { key: 'hintFloor', label: '提示后经验下限', kind: 'number', min: 0.01, max: 1, step: 0.01 },
+      { key: 'defaultDifficulty', label: '默认难度（1-5）', kind: 'number', min: 1, max: 5, labelEn: 'Default difficulty (1-5)' },
+      { key: 'baseProblemXp', label: '基础经验（1★）', kind: 'number', min: 1, max: 1000, hint: '其余难度按 2.5 / 5 / 9 / 15 倍上涨。', labelEn: 'Base experience (1★)', hintEn: 'Higher tiers pay 2.5 / 5 / 9 / 15 times.' },
+      { key: 'baseLevelXp', label: '1 级所需经验', kind: 'number', min: 1, max: 100000, labelEn: 'XP for level 1' },
+      { key: 'growth', label: '每级增长比例', kind: 'number', min: 1.01, max: 3, step: 0.01, hint: '升级需求 = 基础 × 比例^(等级-1)。', labelEn: 'Growth per level', hintEn: 'Requirement = base × ratio^(level-1).' },
+      { key: 'hintDecay', label: '每次提示经验系数', kind: 'number', min: 0.1, max: 0.99, step: 0.01, labelEn: 'Hint factor per hint' },
+      { key: 'hintFloor', label: '提示后经验下限', kind: 'number', min: 0.01, max: 1, step: 0.01, labelEn: 'Hinted reward floor' },
     ],
   },
 ]
@@ -431,7 +438,7 @@ export class ArenaStore {
   /** Experience table for every difficulty tier under the current rule. */
   worthTable() {
     const rule = this.rule()
-    return DIFFICULTIES.map(tier => ({ stars: tier.stars, label: tier.label, worth: problemWorth(tier.stars, rule.baseProblemXp) }))
+    return DIFFICULTIES.map(tier => ({ stars: tier.stars, label: tier.label, labelEn: tier.en, worth: problemWorth(tier.stars, rule.baseProblemXp) }))
   }
 
   /** @returns {object|null} the derived profile, or null before initialization. */
@@ -449,6 +456,7 @@ export class ArenaStore {
       hintTotal: profile.hintTotal,
       level: level.level,
       title: level.title,
+      titleEn: level.titleEn,
       need: level.need,
       into: level.into,
       nextLevelAt: level.nextLevelAt,
@@ -658,6 +666,7 @@ export class ArenaStore {
       brief: problem.brief,
       category: problem.category,
       categoryLabel: problem.categoryLabel,
+      categoryLabelEn: categoryById(problem.category)?.en ?? problem.categoryLabel,
       difficulty: problem.difficulty,
       worth: problem.worth,
       hints: problem.hintCount,
@@ -756,6 +765,7 @@ export class ArenaStore {
       languages.push({
         id: language.id,
         label: language.label,
+        labelEn: language.en ?? language.label,
         key,
         value: config[key],
         probes: language.probes,
@@ -796,19 +806,20 @@ export class ArenaStore {
     }
     const dirs = this.dirs
     const directoryChecks = [
-      { key: 'trustDir', label: '恶意样本信任区', path: dirs.trustDir, required: true, explicit: String(config.trustDir ?? '').trim() !== '' },
-      { key: 'sampleDir', label: '题目程序目录', path: dirs.sampleDir, required: false, explicit: String(config.sampleDir ?? '').trim() !== '' },
-      { key: 'workDir', label: '源码提交目录', path: dirs.workDir, required: false, explicit: String(config.workDir ?? '').trim() !== '' },
-      { key: 'vmwarePath', label: 'VMware 目录', path: config.vmwarePath, required: false, explicit: String(config.vmwarePath ?? '').trim() !== '' },
-      { key: 'vmwareVmx', label: 'pwn 虚拟机 .vmx', path: config.vmwareVmx, required: false, explicit: String(config.vmwareVmx ?? '').trim() !== '' },
-      { key: 'kaliVmx', label: 'Kali 虚拟机 .vmx', path: config.kaliVmx, required: false, explicit: String(config.kaliVmx ?? '').trim() !== '' },
-      { key: 'emulatorPath', label: '安卓模拟器目录', path: config.emulatorPath, required: false, explicit: String(config.emulatorPath ?? '').trim() !== '' },
+      { key: 'trustDir', label: '恶意样本信任区', labelEn: 'Malware trust folder', path: dirs.trustDir, required: true, explicit: String(config.trustDir ?? '').trim() !== '' },
+      { key: 'sampleDir', label: '题目程序目录', labelEn: 'Problem program folder', path: dirs.sampleDir, required: false, explicit: String(config.sampleDir ?? '').trim() !== '' },
+      { key: 'workDir', label: '源码提交目录', labelEn: 'Source submission folder', path: dirs.workDir, required: false, explicit: String(config.workDir ?? '').trim() !== '' },
+      { key: 'vmwarePath', label: 'VMware 目录', labelEn: 'VMware folder', path: config.vmwarePath, required: false, explicit: String(config.vmwarePath ?? '').trim() !== '' },
+      { key: 'vmwareVmx', label: 'pwn 虚拟机 .vmx', labelEn: 'pwn VM .vmx', path: config.vmwareVmx, required: false, explicit: String(config.vmwareVmx ?? '').trim() !== '' },
+      { key: 'kaliVmx', label: 'Kali 虚拟机 .vmx', labelEn: 'Kali .vmx', path: config.kaliVmx, required: false, explicit: String(config.kaliVmx ?? '').trim() !== '' },
+      { key: 'emulatorPath', label: '安卓模拟器目录', labelEn: 'Android emulator folder', path: config.emulatorPath, required: false, explicit: String(config.emulatorPath ?? '').trim() !== '' },
     ]
     const directories = []
     for (const check of directoryChecks) {
       directories.push({
         key: check.key,
         label: check.label,
+        labelEn: check.labelEn,
         required: check.required,
         explicit: check.explicit,
         ...(await inspectPath(check.path)),
@@ -861,7 +872,7 @@ export class ArenaStore {
     const rule = this.rule()
     const solved = this.state.problems.filter(problem => problem.status === 'solved')
     if (solved.length === 0) {
-      return { difficulty: rule.defaultDifficulty, reason: '还没有解题记录，从默认难度开始。', categories: [] }
+      return { difficulty: rule.defaultDifficulty, reason: '还没有解题记录，从默认难度开始。', reasonEn: 'No solve record yet — starting from the default difficulty.', categories: [] }
     }
     const recent = solved.slice(0, 5)
     const average = Math.round(mean(recent.map(problem => problem.score)))
@@ -883,7 +894,8 @@ export class ArenaStore {
       .map(item => item.category)
     const untouched = CATEGORIES.filter(item => !byCategory.has(item.id)).map(item => item.id)
     const reason = `已解 ${solved.length} 题，最近 ${recent.length} 题平均 ${average} 分，最高难度 ${hardest}★ → 建议 ${difficulty}★。`
-    return { difficulty, reason, categories: [...weak, ...untouched].slice(0, 3) }
+    const reasonEn = `${solved.length} solved, last ${recent.length} average ${average} pts, hardest ${hardest}★ → suggests ${difficulty}★.`
+    return { difficulty, reason, reasonEn, categories: [...weak, ...untouched].slice(0, 3) }
   }
 
   /** @returns {object} the document the browser page renders. */
@@ -897,6 +909,7 @@ export class ArenaStore {
       return {
         id: category.id,
         label: category.label,
+        labelEn: category.en,
         total: items.length,
         solved: solved.length,
         avgScore: solved.length > 0 ? Math.round(mean(solved.map(problem => problem.score))) : 0,
@@ -924,7 +937,7 @@ export class ArenaStore {
         run: language.run,
         note: language.note,
       })),
-      categories: CATEGORIES,
+      categories: CATEGORIES.map(item => ({ ...item, labelEn: item.en ?? item.label })),
       difficulties: this.worthTable(),
       rule: {
         baseProblemXp: rule.baseProblemXp,
@@ -944,8 +957,10 @@ export class ArenaStore {
         brief: problem.brief,
         category: problem.category,
         categoryLabel: problem.categoryLabel,
+        categoryLabelEn: categoryById(problem.category)?.en ?? problem.categoryLabel,
         difficulty: problem.difficulty,
         difficultyLabel: problem.difficultyLabel,
+        difficultyLabelEn: difficultyByStars(problem.difficulty).en ?? problem.difficultyLabel,
         worth: problem.worth,
         hintCount: problem.hintCount,
         hints: problem.hints,

@@ -416,6 +416,54 @@ window.__ModuleLoader__.load({
       'footer.synced': 'Last sync {time}',
     }
 
+    // ------------------------------------------------------- runtime language
+    // The page carries its own zh/en switch: it defaults to Chinese regardless of
+    // the app locale, remembers the choice locally, and drives every string and
+    // every prompt sent to the AI.
+    const LANGUAGE_KEY = 'dsh.reverse-master.language'
+    const language = { current: readStoredLanguage() }
+
+    function readStoredLanguage() {
+      try {
+        return localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'en' : 'zh'
+      } catch {
+        return 'zh'
+      }
+    }
+
+    function rememberLanguage(next) {
+      language.current = next === 'en' ? 'en' : 'zh'
+      try { localStorage.setItem(LANGUAGE_KEY, language.current) } catch { /* storage may be unavailable */ }
+      return language.current
+    }
+
+    /** Replace `{name}` placeholders without touching unknown ones. */
+    function formatMessage(template, vars) {
+      if (vars === undefined || vars === null) return String(template)
+      return String(template).replace(/\{(\w+)\}/g, (match, key) => (
+        vars[key] === undefined || vars[key] === null ? match : String(vars[key])
+      ))
+    }
+
+    /** The page's translator; reads the live switch so a re-render re-translates. */
+    function translate(key, vars) {
+      const dictionary = language.current === 'en' ? en : zh
+      const template = dictionary[key] ?? zh[key] ?? String(key)
+      return formatMessage(template, vars)
+    }
+
+    /** Pick the text for the active language. */
+    function say(chinese, english) {
+      return language.current === 'en' ? english : chinese
+    }
+
+    /** Pick a Host-provided zh/en label pair, falling back to Chinese. */
+    function localized(chinese, english) {
+      return language.current === 'en' && english !== undefined && english !== null && english !== ''
+        ? english
+        : chinese
+    }
+
     // ----------------------------------------------------------------- styles
     const STYLES = `
 .rm-page{--rm-accent:var(--dsw-alias-brand-primary-new-colorprimary-new-color,#3b82f6);height:100%;overflow-y:auto;background:var(--dsw-alias-bg-base,#111318);color:var(--dsw-alias-label-primary,#e9edf5);font-family:var(--dsw-font-family,system-ui,-apple-system,'Segoe UI',sans-serif);box-sizing:border-box;padding:clamp(20px,3.4vw,40px) clamp(18px,4vw,48px) 72px}
@@ -750,7 +798,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'rm-who' },
           h('div', { className: 'rm-name' },
             name,
-            h(Chip, { tone: 'info' }, t('level.badge', { level: num(profile.level, 1), title: String(profile.title ?? '') }))),
+            h(Chip, { tone: 'info' }, t('level.badge', { level: num(profile.level, 1), title: String(localized(profile.title, profile.titleEn) ?? '') }))),
           h('div', { className: 'rm-motto' }, t('level.total', { xp })),
           h(Progress, { value: ratio }),
           h('div', { className: 'rm-hintline' },
@@ -759,7 +807,7 @@ window.__ModuleLoader__.load({
             t('level.next', { need: Math.max(0, need - into) }))),
         h('div', { className: 'rm-levelbig' },
           h('b', null, t('level.lv', { n: num(profile.level, 1) })),
-          h('span', null, String(profile.title ?? ''))))
+          h('span', null, String(localized(profile.title, profile.titleEn) ?? ''))))
     }
 
     function OverviewTab({ t, data, rt }) {
@@ -774,7 +822,10 @@ window.__ModuleLoader__.load({
       const byCategory = asArray(stats.byCategory)
       const stars = Math.max(1, Math.min(5, Math.round(num(suggestion.difficulty, 1))))
       const weak = asArray(suggestion.categories)
-        .map(id => (categories.find(item => String(item?.id) === String(id))?.label ?? String(id)))
+        .map(id => {
+          const item = categories.find(entry => String(entry?.id) === String(id))
+          return item === undefined ? String(id) : localized(item.label, item.labelEn)
+        })
         .filter(label => label !== '')
 
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
@@ -790,7 +841,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'rm-actions', style: { marginTop: 8 } },
               h(Chip, { tone: 'warn' }, t('overview.stars', { n: stars })),
               h('span', { className: 'rm-stars', 'aria-hidden': true }, '★'.repeat(stars))),
-            h('p', { className: 'rm-sub' }, String(suggestion.reason ?? '')),
+            h('p', { className: 'rm-sub' }, String(localized(suggestion.reason, suggestion.reasonEn) ?? '')),
             weak.length > 0
               ? h('div', { className: 'rm-actions', style: { marginTop: 10 } },
                 h('span', { className: 'rm-label' }, t('overview.weak')),
@@ -804,7 +855,7 @@ window.__ModuleLoader__.load({
               difficulties.map(item => h(Chip, { key: String(item?.stars ?? ''), tone: 'muted' },
                 t('overview.worthChip', {
                   stars: num(item?.stars, 1),
-                  label: String(item?.label ?? ''),
+                  label: String(localized(item?.label, item?.labelEn) ?? ''),
                   worth: num(item?.worth),
                 })))),
             h('div', { className: 'rm-actions', style: { marginTop: 8 } },
@@ -828,7 +879,7 @@ window.__ModuleLoader__.load({
                     className: num(row?.level) === num(profile.level) ? 'current' : undefined,
                   },
                     h('td', null, t('level.lv', { n: num(row?.level, 1) })),
-                    h('td', null, String(row?.title ?? '')),
+                    h('td', null, String(localized(row?.title, row?.titleEn) ?? '')),
                     h('td', { className: 'rm-num' }, String(num(row?.need))),
                     h('td', { className: 'rm-num' }, String(num(row?.from))))))))),
           h('section', { className: 'rm-card' },
@@ -841,7 +892,7 @@ window.__ModuleLoader__.load({
                 const avg = num(item?.avgScore)
                 return h('div', { className: 'rm-catrow', key: String(item?.id ?? '') },
                   h('div', { className: 'rm-catname' },
-                    h('span', null, String(item?.label ?? '')),
+                    h('span', null, String(localized(item?.label, item?.labelEn) ?? '')),
                     h('div', { className: 'rm-hintline' }, t('overview.categoryLine', { solved, total, avg }))),
                   h('div', { className: 'rm-mini', style: { width: 96 }, 'aria-hidden': true },
                     h('i', { style: { width: `${Math.max(0, Math.min(100, avg))}%` } })))
@@ -874,7 +925,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'rm-problem-title' },
               String(problem.title ?? ''),
               h(Chip, { tone: 'warn' }, t('problems.stars', { n: num(problem.difficulty, 1) })),
-              h(Chip, { tone: 'muted' }, String(problem.categoryLabel ?? '')),
+              h(Chip, { tone: 'muted' }, String(localized(problem.categoryLabel, problem.categoryLabelEn) ?? '')),
               worthChip,
               hintCount > 0 ? h(Chip, { tone: 'muted' }, t('problems.hints', { n: hintCount })) : null,
               status === 'solved' ? h(Chip, { tone: 'ok' }, t('problems.gained', { n: num(problem.xpAwarded) })) : null,
@@ -977,7 +1028,7 @@ window.__ModuleLoader__.load({
             size: 'sm',
             variant: category === String(item?.id ?? '') ? 'primary' : undefined,
             onClick: () => setCategory(String(item?.id ?? '')),
-          }, String(item?.label ?? ''))),
+          }, String(localized(item?.label, item?.labelEn) ?? ''))),
           h('span', { style: { flex: 1 } }),
           h('span', { className: 'rm-label' }, t('filter.status')),
           h(Button, {
@@ -1036,7 +1087,7 @@ window.__ModuleLoader__.load({
                     String(entry?.brief ?? '').trim() !== ''
                       ? h('div', { className: 'rm-hintline' }, plainText(entry.brief))
                       : null),
-                  h('td', null, String(entry?.categoryLabel ?? '')),
+                  h('td', null, String(localized(entry?.categoryLabel, entry?.categoryLabelEn) ?? '')),
                   h('td', null, t('problems.stars', { n: num(entry?.difficulty, 1) })),
                   h('td', { className: 'rm-num' }, String(num(entry?.hints))),
                   h('td', { className: 'rm-num' }, String(num(entry?.score))),
@@ -1194,7 +1245,7 @@ window.__ModuleLoader__.load({
         if (key === '') return null
         const id = `rm-cfg-${key}`
         const value = draft[key] ?? ''
-        const label = String(field?.label ?? key)
+        const label = String(localized(field?.label, field?.labelEn) ?? key)
         const control = field?.kind === 'number'
           ? h('input', {
             id,
@@ -1224,7 +1275,7 @@ window.__ModuleLoader__.load({
           h('label', { className: 'rm-label', htmlFor: id }, label),
           h('div', null,
             control,
-            String(field?.hint ?? '') !== '' ? h('div', { className: 'rm-hintline' }, String(field.hint)) : null))
+            String(localized(field?.hint, field?.hintEn) ?? '') !== '' ? h('div', { className: 'rm-hintline' }, String(localized(field?.hint, field?.hintEn))) : null))
       }
 
       const envLanguages = asArray(env === null ? null : env.languages)
@@ -1252,9 +1303,9 @@ window.__ModuleLoader__.load({
           h('div', { className: 'rm-hintline' }, t('toolchain.saveHint')),
           h('div', { className: 'rm-form' },
             sections.map(section => h('div', { className: 'rm-cfggroup', key: String(section?.id ?? '') },
-              h('div', { className: 'rm-cfggroup-title' }, String(section?.title ?? '')),
-              String(section?.description ?? '') !== ''
-                ? h('div', { className: 'rm-hintline' }, String(section.description))
+              h('div', { className: 'rm-cfggroup-title' }, String(localized(section?.title, section?.titleEn) ?? '')),
+              String(localized(section?.description, section?.descriptionEn) ?? '') !== ''
+                ? h('div', { className: 'rm-hintline' }, String(localized(section?.description, section?.descriptionEn)))
                 : null,
               h('div', { className: 'rm-form', style: { marginTop: 8 } },
                 asArray(section?.fields).map(fieldRow))))),
@@ -1295,7 +1346,7 @@ window.__ModuleLoader__.load({
                     : report.configured ? t('env.missingPath') : t('env.notInstalled')
               return h('div', { className: 'rm-tcrow', key: itemKey || languageId },
                 h('div', { className: 'rm-tcname' },
-                  h('span', { title: String(item?.note ?? '') }, String(item?.label ?? '')),
+                  h('span', { title: String(item?.note ?? '') }, String(localized(item?.label, item?.labelEn) ?? '')),
                   h('code', null, itemKey)),
                 h('input', {
                   className: 'rm-input mono',
@@ -1330,7 +1381,7 @@ window.__ModuleLoader__.load({
               })),
               h('div', { className: 'rm-cfggroup-title', style: { marginTop: 12 } }, t('env.directories')),
               asArray(env.directories).map(item => h('div', { className: 'rm-checkline', key: String(item?.key ?? '') },
-                h('span', { className: 'rm-strong', title: String(item?.resolved ?? '') }, String(item?.label ?? '')),
+                h('span', { className: 'rm-strong', title: String(item?.resolved ?? '') }, String(localized(item?.label, item?.labelEn) ?? '')),
                 h('span', { className: 'rm-grow' }, String(item?.resolved ?? '') || '—'),
                 h(Chip, { tone: item?.exists ? 'ok' : item?.configured ? 'bad' : 'muted' },
                   item?.exists ? t('env.ok') : t('env.absent')),
@@ -1340,13 +1391,13 @@ window.__ModuleLoader__.load({
                 ? h('div', { className: 'rm-hintline' }, t('env.allReady'))
                 : h('div', null,
                   asArray(env.missing).map(item => h('div', { className: 'rm-checkline', key: String(item?.id ?? '') },
-                    h('span', { className: 'rm-strong' }, String(item?.label ?? '')),
+                    h('span', { className: 'rm-strong' }, String(localized(item?.label, item?.labelEn) ?? '')),
                     h('code', null, `tc_${String(item?.id ?? '')}`),
                     h('span', { className: 'rm-grow' }, t('env.probes', { list: asArray(item?.probes).join(' / ') })))),
                   h('div', { className: 'rm-hintline' }, t('env.missingHint'))),
               h('div', { className: 'rm-cfggroup-title', style: { marginTop: 12 } }, t('env.tools')),
               asArray(env.tools).map(item => h('div', { className: 'rm-checkline', key: String(item?.key ?? '') },
-                h('span', { className: 'rm-strong' }, String(item?.label ?? '')),
+                h('span', { className: 'rm-strong' }, String(localized(item?.label, item?.labelEn) ?? '')),
                 h('span', { className: 'rm-grow' }, String(item?.resolved ?? item?.value ?? '') || '—'),
                 h(Chip, { tone: item?.exists || item?.onPath ? 'ok' : item?.configured ? 'bad' : 'muted' },
                   item?.exists || item?.onPath ? t('env.ok') : item?.configured ? t('env.missingPath') : t('env.notInstalled')))))),
@@ -1561,33 +1612,66 @@ window.__ModuleLoader__.load({
     }
 
     // --------------------------------------------------------------- prompts
-    const PROMPT_SUFFIX = '（请使用 reverse_master 工具读写练习场状态并发放经验。）'
+    const PROMPT_SUFFIX = {
+      zh: '（请使用 reverse_master 工具读写练习场状态并发放经验。）',
+      en: '(Use the reverse_master tool to read and write the arena state and to award experience.)',
+    }
 
     function p(text) {
-      return `${text}\n\n${PROMPT_SUFFIX}`
+      return `${text}\n\n${PROMPT_SUFFIX[language.current] ?? PROMPT_SUFFIX.zh}`
     }
 
     const prompts = {
-      init: name => p(`请帮我创建逆向练习场档案，昵称是「${name}」，然后用 reverse_master check_env 检查本机工具链，并按出题建议出第一道题。`),
-      start: problem => p(`我开始练这道题：「${problem.title}」（id=${problem.id}，${problem.difficulty}★，${problem.categoryLabel}，满分经验 ${problem.worth} XP）。请给出题目目标、验收标准、程序路径与提交格式；需要环境就先帮我启动/确认环境。`),
-      hint: problem => p(`我想要这道题的提示：「${problem.title}」（id=${problem.id}），当前已提示 ${problem.hintCount} 次。请先用 reverse_master action=hint 记录，再给我这一条提示，不要直接给答案。`),
-      grade: problem => p(`我来提交「${problem.title}」（id=${problem.id}）的答案，请真实审计并验证后评分。`),
-      moreProblems: program => p(`请基于程序「${program.title}」（id=${program.id}，${program.languageLabel}）再出 2~3 道不同角度的题，难度按我的解题记录递进，并用 reverse_master create_problem 登记。`),
-      practice: () => p('请按我当前的解题记录与出题建议，出一道新的实战题：真实写出并编译程序到题目目录，再登记程序与题目，然后把目标与提交格式交给我。'),
-      review: () => p('请读取逆向练习场状态，分析我的等级、薄弱方向与提示使用情况，给出下一步最值得做的 3 件事。'),
-      config: () => p('我的工具链路径变了，请用 reverse_master check_env 重新检查，缺什么就问我，我把路径发你后请用 save_config 保存。'),
+      init: name => p(say(
+        `请帮我创建逆向练习场档案，昵称是「${name}」，然后用 reverse_master check_env 检查本机工具链，并按出题建议出第一道题。`,
+        `Create my reverse-practice profile with the nickname "${name}", then run reverse_master check_env to probe the local toolchain and hand out the first problem according to the current suggestion.`,
+      )),
+      start: problem => p(say(
+        `我开始练这道题：「${problem.title}」（id=${problem.id}，${problem.difficulty}★，${localized(problem.categoryLabel, problem.categoryLabelEn)}，满分经验 ${problem.worth} XP）。请给出题目目标、验收标准、程序路径与提交格式；需要环境就先帮我启动/确认环境。`,
+        `I am starting the problem "${problem.title}" (id=${problem.id}, ${problem.difficulty}★, ${localized(problem.categoryLabel, problem.categoryLabelEn)}, worth ${problem.worth} XP). Give me the objectives, acceptance criteria, program path and submission format; if the environment is missing, check or start it first.`,
+      )),
+      hint: problem => p(say(
+        `我想要这道题的提示：「${problem.title}」（id=${problem.id}），当前已提示 ${problem.hintCount} 次。请先用 reverse_master action=hint 记录，再给我这一条提示，不要直接给答案。`,
+        `I would like a hint for "${problem.title}" (id=${problem.id}), already hinted ${problem.hintCount} time(s). Record it with reverse_master action=hint first, then give me that one hint without revealing the answer.`,
+      )),
+      grade: problem => p(say(
+        `我来提交「${problem.title}」（id=${problem.id}）的答案，请真实审计并验证后评分。`,
+        `I am submitting my answer for "${problem.title}" (id=${problem.id}). Verify it for real and then grade it.`,
+      )),
+      moreProblems: program => p(say(
+        `请基于程序「${program.title}」（id=${program.id}，${program.languageLabel}）再出 2~3 道不同角度的题，难度按我的解题记录递进，并用 reverse_master create_problem 登记。`,
+        `Based on the program "${program.title}" (id=${program.id}, ${program.languageLabel}), create 2-3 more problems from different angles, raising the difficulty with my solve record, and register them with reverse_master create_problem.`,
+      )),
+      practice: () => p(say(
+        '请按我当前的解题记录与出题建议，出一道新的实战题：真实写出并编译程序到题目目录，再登记程序与题目，然后把目标与提交格式交给我。',
+        'Following my current solve record and the next-problem suggestion, create a new practical problem: actually write and compile a program into the problem folder, register both the program and the problem, then hand me the objectives and the submission format.',
+      )),
+      review: () => p(say(
+        '请读取逆向练习场状态，分析我的等级、薄弱方向与提示使用情况，给出下一步最值得做的 3 件事。',
+        'Read the arena state, analyse my level, weak directions and hint usage, then give me the three most valuable next steps.',
+      )),
+      config: () => p(say(
+        '我的工具链路径变了，请用 reverse_master check_env 重新检查，缺什么就问我，我把路径发你后请用 save_config 保存。',
+        'My toolchain paths changed. Re-check them with reverse_master check_env, ask me for whatever is missing, and save the paths I give you with save_config.',
+      )),
     }
 
     // ------------------------------------------------------------------ page
     function Page(props) {
       const rt = props.rt
-      const t = rt.t
+      const t = translate
       const [state, setState] = useState({ status: 'loading', data: null, error: null, syncedAt: null, session: null })
       const [tab, setTabState] = useState(() => viewMemory.tab)
       const [notice, setNotice] = useState(null)
       const [busy, setBusy] = useState(false)
       const [dialog, setDialog] = useState(null)
       const [sending, setSending] = useState(false)
+      const [languageNow, setLanguageNow] = useState(language.current)
+      const toggleLanguage = () => {
+        const next = rememberLanguage(languageNow === 'en' ? 'zh' : 'en')
+        setLanguageNow(next)
+        setNotice({ kind: 'info', text: next === 'en' ? 'English interface enabled.' : '已切换为中文界面。' })
+      }
       const alive = useRef(true)
       const inflight = useRef(false)
       const sendingRef = useRef(false)
@@ -1677,7 +1761,7 @@ window.__ModuleLoader__.load({
             text: t('notice.welcome', {
               name: String(profile.name ?? ''),
               level: num(profile.level, 1),
-              title: String(profile.title ?? ''),
+              title: String(localized(profile.title, profile.titleEn) ?? ''),
             }),
           })
         } catch (error) {
@@ -1767,6 +1851,13 @@ window.__ModuleLoader__.load({
               h('h1', { className: 'rm-title' }, t('hero.title')),
               h('p', { className: 'rm-sub' }, t('hero.subtitle'))),
             h('div', { className: 'rm-toolbar' },
+              h(Button, {
+                size: 'sm',
+                onClick: toggleLanguage,
+                title: languageNow === 'en' ? '切换到中文' : 'Switch to English',
+                'aria-label': languageNow === 'en' ? '切换到中文' : 'Switch to English',
+                'data-rm-language': languageNow,
+              }, languageNow === 'en' ? '中文' : 'EN'),
               h(Button, { onClick: () => { void load(false) } }, t('action.refresh')),
               h(Button, { onClick: () => { void reveal(revealTarget) } }, t('action.reveal')),
               profile === null ? null : h(Button, { disabled: sending, onClick: () => { void send(prompts.review()) } }, t('action.review')),
@@ -1820,7 +1911,10 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale', 'connection'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'reverse-master: dictionaries')
-        const t = ctx.locale.bind(NS)
+        // The page owns its zh/en switch, so every string goes through `translate`
+        // instead of the app-bound locale; the dictionaries stay registered for the
+        // Plugin Manager metadata and the sidebar entry.
+        const t = translate
         const api = createApi(ctx, t)
         let colorScheme = 'dark'
         try {
