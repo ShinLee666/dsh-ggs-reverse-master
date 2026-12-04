@@ -178,5 +178,5 @@ Releasing: bump `version` in `package.json`, commit and push, update the commit 
 </p>
 
 <p align="center">
-  <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/stargazers"><img src="https://api.star-history.com/svg?repos=ShinLee666/dsh-ggs-reverse-master&type=Date" alt="Star History Chart" width="640"></a>
+  <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/stargazers"><img src="https://api.star-history.com/svg?repos=shinlee666/dsh-ggs-reverse-master&amp;type=Date&amp;v=20261204" alt="Star History Chart" width="640"></a>
 </p>
