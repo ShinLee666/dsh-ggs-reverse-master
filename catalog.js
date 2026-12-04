@@ -144,6 +144,159 @@ export function awardedXp(input) {
 }
 
 /**
+ * Defaults for the per-direction difficulty curve.
+ *
+ * `promoteNeed` is how many full-quality solves at the current star level are
+ * needed to earn the next star; `demoteNeed` is how many failed attempts it
+ * takes to lose one. Both are configurable from the page.
+ */
+export const CURVE_DEFAULTS = { promoteNeed: 2, demoteNeed: 2 }
+
+/** Quality of one graded solve: full credit at 90+, less as the score drops. */
+function solveQuality(score) {
+  const value = Math.max(0, Math.min(100, Math.round(Number(score) || 0)))
+  if (value >= 90) return 1
+  if (value >= 80) return 0.82
+  if (value >= 70) return 0.6
+  if (value >= 60) return 0.35
+  return 0
+}
+
+/** Hint use makes a solve count less toward promotion, down to half value. */
+function hintDamping(hints) {
+  const count = Math.max(0, Math.floor(Number(hints) || 0))
+  return Math.max(0.5, 1 - 0.12 * count)
+}
+
+/** Replay a direction's events chronologically: solve time, then last attempt. */
+function eventTime(problem) {
+  const submission = problem !== null && typeof problem === 'object' ? problem.lastSubmission : null
+  const candidates = [
+    problem?.solvedAt,
+    submission !== null && typeof submission === 'object' ? submission.ts : '',
+    problem?.createdAt,
+  ]
+  for (const value of candidates) {
+    if (typeof value === 'string' && value !== '') {
+      const parsed = Date.parse(value)
+      if (Number.isFinite(parsed)) return parsed
+    }
+  }
+  return 0
+}
+
+/**
+ * Rate every practice direction independently.
+ *
+ * A single global "hardest solve" makes a CTF specialist look like a binary
+ * exploitation expert, so each direction carries its own star level, promotion
+ * progress and demotion pressure. Rating starts at `defaultStars`, goes up one
+ * star whenever `promoteNeed` weighted high-quality solves accumulate, and goes
+ * down one star after `demoteNeed` weighted failures — at most one star per
+ * event, which keeps the curve smooth instead of jumping a whole tier after a
+ * single good score. A solve above the current rating proves the learner is
+ * ahead of the curve and pulls the rating up to what was actually solved.
+ *
+ * @param {object} input - problems, defaultStars and the curve tunables.
+ * @param {Array<object>} [input.problems] - every stored problem.
+ * @param {number} [input.defaultStars] - starting rating, normally the configured default.
+ * @param {number} [input.promoteNeed] - weighted solves needed for one more star.
+ * @param {number} [input.demoteNeed] - weighted failures needed to lose one star.
+ * @returns {Array<object>} one rating per direction, in catalog order.
+ */
+export function categoryRatings(input = {}) {
+  const problems = Array.isArray(input.problems) ? input.problems : []
+  const promoteNeed = Math.min(6, Math.max(1, Number(input.promoteNeed) || CURVE_DEFAULTS.promoteNeed))
+  const demoteNeed = Math.min(6, Math.max(1, Number(input.demoteNeed) || CURVE_DEFAULTS.demoteNeed))
+  const startStars = Math.max(1, Math.min(5, Math.round(Number(input.defaultStars) || 2)))
+  return CATEGORIES.map((category) => {
+    const events = problems
+      .filter(problem => problem !== null && typeof problem === 'object' && problem.category === category.id)
+      .slice()
+      .sort((left, right) => (
+        eventTime(left) - eventTime(right)
+        || String(left.createdAt ?? '').localeCompare(String(right.createdAt ?? ''))
+      ))
+    let stars = startStars
+    let progress = 0
+    let pressure = 0
+    let solved = 0
+    let failed = 0
+    let scoreSum = 0
+    let lastStars = 0
+    let lastScore = 0
+    let lastTs = ''
+    for (const problem of events) {
+      const score = Math.max(0, Math.min(100, Math.round(Number(problem.score) || 0)))
+      const difficulty = Math.max(1, Math.min(5, Math.round(Number(problem.difficulty) || 1)))
+      const hints = Math.max(0, Math.floor(Number(problem.hintCount) || 0))
+      // An open problem has no graded attempt yet, so it is not evidence either way.
+      if (problem.status !== 'solved' && problem.status !== 'failed') continue
+      lastStars = difficulty
+      lastScore = score
+      if (typeof problem.solvedAt === 'string' && problem.solvedAt !== '') lastTs = problem.solvedAt
+      else if (typeof problem.createdAt === 'string' && problem.createdAt !== '') lastTs = problem.createdAt
+      if (problem.status !== 'solved' || score < 60) {
+        // A failed attempt weighs more when it was at or above the current tier.
+        failed += 1
+        pressure += (difficulty >= stars ? 1 : 0.5) / demoteNeed
+        if (pressure >= 1 && stars > 1) {
+          stars -= 1
+          progress = 0
+          pressure = 0
+        }
+        continue
+      }
+      solved += 1
+      scoreSum += score
+      if (difficulty > stars) {
+        // The learner solved above their rating: catch up to what they proved.
+        if (score >= 85) {
+          stars = difficulty
+          progress = 0
+          pressure = 0
+        } else if (score >= 70) {
+          stars = Math.min(5, stars + 1)
+          progress = 0
+          pressure = 0
+        } else {
+          pressure += 0.5 / demoteNeed
+        }
+        continue
+      }
+      const gain = (solveQuality(score) * hintDamping(hints)) / promoteNeed
+      if (difficulty >= stars) {
+        progress += gain
+        if (score < 70) pressure += 0.5 / demoteNeed
+        else if (score >= 85) pressure = Math.max(0, pressure - 0.5 / demoteNeed)
+      } else {
+        // Easy wins reinforce but can never carry the rating upward on their own.
+        progress = Math.min(0.95, progress + gain * 0.35)
+      }
+      if (progress >= 1 && stars < 5) {
+        stars += 1
+        progress = 0
+        pressure = 0
+      }
+    }
+    return {
+      id: category.id,
+      label: category.label,
+      en: category.en,
+      stars,
+      progress: Math.max(0, Math.min(1, progress)),
+      pressure: Math.max(0, Math.min(1, pressure)),
+      solved,
+      failed,
+      avgScore: solved > 0 ? Math.round(scoreSum / solved) : 0,
+      lastStars,
+      lastScore,
+      lastTs,
+    }
+  })
+}
+
+/**
  * Level-title ladder. Levels have no upper bound: a level past the last tier
  * keeps the last title, which is what "无上限" means for the称号.
  */

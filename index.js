@@ -40,15 +40,16 @@ const ACTION_HELP = `动作（action）取值：${ACTIONS.join(' / ')}`
 const TOOL_DESCRIPTION = `驱动「逆向练习场」：AI 出题、真实编译、真实审计、按难度与提示发放经验；这是档案、经验、题目、提示与工具链配置的唯一写入入口。
 
 出题协议（严格遵守，不允许跳步）：
-1. 先 action=get_profile 读取档案、等级、经验规则、待解题目与「出题建议」（它根据解题记录推算下一题难度，难度要随记录逐渐变难）。
-2. 学生说「出一道题 / 练一练 / 做实战」时，按建议难度与方向选题。方向取值：ctf（CTF 逆向）、crack（软件破解）、malware（恶意代码分析）、pwn（二进制漏洞挖掘）、apk_reverse（APK 逆向）、apk_crack（APK 破解）。
-3. **必须真实生产程序**：在配置的题目目录（get_profile 里的「程序输出」）写出可运行的完整程序——可以是一个有完整功能的工具软件，而不只是丢一个验证函数。语言从 get_profile 的 languages 里选（C/C++/Rust/Go/Zig/汇编/Python/JS/TS/Java/Kotlin/Scala/C#/F#/VB.NET/Pascal/D/Swift/Dart/Ruby/PHP/Perl/Lua/Haskell/OCaml/Elixir/Erlang/Clojure/Nim/Crystal/Fortran/COBOL/Ada/R/Julia/MATLAB/Prolog/Tcl/PowerShell/Bash/Batch/WASM/Solidity/Groovy 等），编译并运行通过后，用 create_program 登记（path 必须是真实存在的路径，工具会校验）。
-4. **一个程序可以出多道题**：用 create_problem 为同一个 programId 登记 1~N 道题（不同角度：算法还原、协议、补丁点、IOC、flag…）。每道题写清 title、brief、category、difficulty(1-5)、goals、targetPath；登记成功后把程序路径、目标、验收标准与提交格式交给学生。
-5. 环境规则：malware 题必须先用 save_config 配置恶意样本信任区（trustDir），并把样本编译进该目录，工具会强制校验；pwn 题在 VMware 的 pwn-vm 虚拟机内运行（虚拟机路径与账号由用户在工具链页配置，用 launch app=vmware 启动），不要把漏洞靶标导出到宿主机执行；apk 题可用模拟器与 adb（launch app=emulator / adb）。**宿主没有的编译工具链放在虚拟机里用**：汇编（NASM）在 Kali 虚拟机内编译（launch app=kali，账号由配置提供），把 .asm 源码与编译命令交给用户在 Kali 里执行（nasm -f elf64 -o app.o main.asm && ld -o app app.o），产物留在虚拟机内或再取回宿主机；check_env 会把这类语言标成「虚拟机内可用」，不要再追问宿主路径。
-6. 工具链缺失时（check_env 显示 ready=false 且不在「虚拟机内可用」里）：**向用户提问**要安装路径或让其安装，用户给出路径后用 save_config 保存到对应键（tc_<语言id> 或 idaPath/ghidraPath/x64dbgPath/apktoolPath/jadxPath/fridaPath 等），再 check_env 复验。
-7. 提示：学生要提示时调用 action=hint（problemId + note），工具会记录次数并返回降低后的经验系数；**每多要一次提示，这题的经验都会变少**。把该次提示讲清楚，但不要一次给完整答案。
-8. 评分：学生提交后必须真实审计——编译/运行其源码，或在虚拟机/模拟器里实际验证逆向结果，然后 action=grade（problemId、score 0-100、audit 写清验证过程、feedback 讲评），经验由工具按「难度价值 × 得分比例 × 提示系数」计算，**绝不在正文里自己算经验或宣布升级**。60 分及格；未及格可重交，工具只补差额经验。
-9. 只有学生档案、题目、经验能通过本工具写入；不要手工编辑 state.json。
+1. 先 action=get_profile 读取档案、等级、经验规则、待解题目、「出题建议」与「方向星级」——六个方向（ctf/crack/malware/pwn/apk_reverse/apk_crack）各有独立的当前星级与升星进度。必须按目标方向的星级出题，不要把某个方向（或历史最高）的星数套到其他方向：CTF 能做 4★ 不代表 pwn 也要出 4★。
+2. 学生说「出一道题 / 练一练 / 做实战」时，按出题建议的方向与星级选题；没有明确方向时优先星级最低、练得最少的薄弱方向。难度曲线由工具计算（默认同一档约 2 次高分解题升 1 星，连续失败会降 1 星，可在配置里调），不要手动跳档或越级加难。
+3. 学生自己指定方向或难度时：先用 action=get_profile category=<方向 id> difficulty=<1-5> 记录这次选择（一次性偏好，get_profile 会返回各方向星级），再用同样的 category/difficulty 调 create_problem。create_problem 省略 difficulty 时会自动取该方向当前星级或学生指定值。偏好在该题目登记后自动清除，之后回到自动曲线；学生说「恢复自动」时用 get_profile clearPreference=true。
+4. **必须真实生产程序**：在配置的题目目录（get_profile 里的「程序输出」）写出可运行的完整程序——可以是一个有完整功能的工具软件，而不只是丢一个验证函数。语言从 get_profile 的 languages 里选（C/C++/Rust/Go/Zig/汇编/Python/JS/TS/Java/Kotlin/Scala/C#/F#/VB.NET/Pascal/D/Swift/Dart/Ruby/PHP/Perl/Lua/Haskell/OCaml/Elixir/Erlang/Clojure/Nim/Crystal/Fortran/COBOL/Ada/R/Julia/MATLAB/Prolog/Tcl/PowerShell/Bash/Batch/WASM/Solidity/Groovy 等），编译并运行通过后，用 create_program 登记（path 必须是真实存在的路径，工具会校验）。
+5. **一个程序可以出多道题**：用 create_problem 为同一个 programId 登记 1~N 道题（不同角度：算法还原、协议、补丁点、IOC、flag…）。每道题写清 title、brief、category、difficulty(1-5)、goals、targetPath；登记成功后把程序路径、目标、验收标准与提交格式交给学生。学生明确要 5★ 等高难度时尊重其选择，但要讲清这与该方向当前星级的差距。
+6. 环境规则：malware 题必须先用 save_config 配置恶意样本信任区（trustDir），并把样本编译进该目录，工具会强制校验；pwn 题在 VMware 的 pwn-vm 虚拟机内运行（虚拟机路径与账号由用户在工具链页配置，用 launch app=vmware 启动），不要把漏洞靶标导出到宿主机执行；apk 题可用模拟器与 adb（launch app=emulator / adb）。**宿主没有的编译工具链放在虚拟机里用**：汇编（NASM）在 Kali 虚拟机内编译（launch app=kali，账号由配置提供），把 .asm 源码与编译命令交给用户在 Kali 里执行（nasm -f elf64 -o app.o main.asm && ld -o app app.o），产物留在虚拟机内或再取回宿主机；check_env 会把这类语言标成「虚拟机内可用」，不要再追问宿主路径。
+7. 工具链缺失时（check_env 显示 ready=false 且不在「虚拟机内可用」里）：**向用户提问**要安装路径或让其安装，用户给出路径后用 save_config 保存到对应键（tc_<语言id> 或 idaPath/ghidraPath/x64dbgPath/apktoolPath/jadxPath/fridaPath 等），再 check_env 复验。
+8. 提示：学生要提示时调用 action=hint（problemId + note），工具会记录次数并返回降低后的经验系数；**每多要一次提示，这题的经验都会变少**。把该次提示讲清楚，但不要一次给完整答案。
+9. 评分：学生提交后必须真实审计——编译/运行其源码，或在虚拟机/模拟器里实际验证逆向结果，然后 action=grade（problemId、score 0-100、audit 写清验证过程、feedback 讲评），经验由工具按「难度价值 × 得分比例 × 提示系数」计算，**绝不在正文里自己算经验或宣布升级**。60 分及格；未及格可重交，工具只补差额经验。评分后按该方向的新星级继续，不要直接把其他方向也提高一档。
+10. 只有学生档案、题目、经验能通过本工具写入；不要手工编辑 state.json。
 
 ${ACTION_HELP}。
 永远用中文出题与讲评：先讲清题目目标与验收标准，再给可操作步骤。`
@@ -76,9 +77,10 @@ function toolDefinition(store, logger) {
         category: {
           type: 'string',
           enum: CATEGORIES.map(item => item.id),
-          description: '题目方向（create_problem）：ctf/crack/malware/pwn/apk_reverse/apk_crack。',
+          description: '题目方向 id：create_problem 选题方向；get_profile 时若学生指定方向，传入即记录一次性偏好（ctf/crack/malware/pwn/apk_reverse/apk_crack）。',
         },
-        difficulty: { type: 'integer', minimum: 1, maximum: 5, description: '难度 1-5 星（create_problem）。' },
+        difficulty: { type: 'integer', minimum: 1, maximum: 5, description: '难度 1-5 星：create_problem 用该文；get_profile 时若学生指定星级，传入即记录一次性偏好。省略 create_problem 的 difficulty 时工具自动取该方向当前星级。' },
+        clearPreference: { type: 'boolean', description: 'get_profile：学生说「恢复自动 / 不要指定」时传 true，清除已指定的方向与难度，出题回到按方向星级自动推荐。' },
         brief: { type: 'string', description: '题目简介，会写进解题记录（create_problem）。' },
         goals: { type: 'array', items: { type: 'string' }, description: '分步目标与验收标准（create_problem）。' },
         targetPath: { type: 'string', description: '题目指向的程序/APK 路径（create_problem；给了 programId 可省略）。' },
@@ -269,12 +271,27 @@ async function vmwareLauncher(config) {
 async function runAction(store, args, logger) {
   const action = String(args.action)
   switch (action) {
-    case 'get_profile':
-      return store.summaryText()
+    case 'get_profile': {
+      const wantedPreference = args.clearPreference === true
+        || (typeof args.category === 'string' && args.category.trim() !== '')
+        || Number.isInteger(args.difficulty)
+      if (!wantedPreference) return store.summaryText()
+      const preference = args.clearPreference === true
+        ? await store.setPreference({ clear: true })
+        : await store.setPreference({
+          category: typeof args.category === 'string' ? args.category : '',
+          difficulty: Number.isInteger(args.difficulty) ? args.difficulty : 0,
+        })
+      const lead = preference === null
+        ? '已清除学生指定的方向/难度，出题回到按方向星级自动推荐。'
+        : `已记录本轮出题目标（一次性）：${preference.category ? categoryLabel(preference.category) : '按建议方向'}${preference.difficulty >= 1 ? ` ${preference.difficulty}★` : '（按该方向当前星级）'}。登记对应题目后自动清除。`
+      return `${lead}\n\n${store.summaryText()}`
+    }
 
     case 'init_profile': {
       const profile = await store.initProfile(args.name ?? '')
-      return `档案已创建：${profile.name}，Lv.${profile.level}「${profile.title}」，经验 0/${profile.need}。\n下一步：用 check_env 看本机工具链，然后按出题建议（当前 ${store.suggestion().difficulty}★）出第一题。`
+      const suggestion = store.suggestion()
+      return `档案已创建：${profile.name}，Lv.${profile.level}「${profile.title}」，经验 0/${profile.need}。\n下一步：用 check_env 看本机工具链，然后按出题建议（${suggestion.difficulty}★ ${categoryLabel(suggestion.category)}；各方向星级见 get_profile）出第一题。`
     }
 
     case 'check_env': {
@@ -296,7 +313,7 @@ async function runAction(store, args, logger) {
     }
 
     case 'create_problem': {
-      const problem = await store.createProblem({
+      const created = await store.createProblem({
         title: args.title,
         brief: args.brief,
         category: args.category,
@@ -306,16 +323,26 @@ async function runAction(store, args, logger) {
         goals: args.goals,
         language: args.language,
       })
+      const problem = created.problem
       const definition = categoryById(problem.category)
+      const rating = store.ratings().find(item => item.id === problem.category)
       const goals = problem.goals.length > 0 ? `\n分步目标：\n${problem.goals.map((goal, index) => `${index + 1}. ${goal}`).join('\n')}` : ''
+      const preferenceLine = created.preference === null
+        ? ''
+        : `已用掉学生指定的出题目标（${created.preference.category ? categoryLabel(created.preference.category) : '按建议方向'}${created.preference.difficulty >= 1 ? ` ${created.preference.difficulty}★` : ''}），下一题回到自动曲线。${created.preference.difficulty >= 1 && created.preference.difficulty !== problem.difficulty ? `注意：学生指定 ${created.preference.difficulty}★，实际登记为 ${problem.difficulty}★。` : ''}`
+      const ratingLine = rating === undefined
+        ? ''
+        : `该方向当前星级：${rating.stars}★（升星进度 ${Math.round(rating.progress * 100)}%，已解 ${rating.solved} 题 / 均 ${rating.avgScore} 分）。`
       return [
         `已出题「${problem.title}」（id=${problem.id} ｜ ${problem.difficultyLabel} ${problem.difficulty}★ ｜ ${problem.categoryLabel} ｜ 满分经验 ${problem.worth} XP）。`,
         `程序：${problem.targetPath}${problem.programId !== null ? `（programId=${problem.programId}）` : ''}`,
         `环境要求：${definition?.environment ?? problem.environment}`,
         `简介：${problem.brief}${goals}`,
+        ratingLine,
+        preferenceLine,
         '',
-        `现在把题目目标、验收标准、提交格式（源码路径 / flag / 答案）交给学生；学生要提示时用 hint problemId=${problem.id}，提交后用 grade problemId=${problem.id} 评分。同一程序还可以继续用 create_problem 出更多题。`,
-      ].join('\n')
+        `现在把题目目标、验收标准、提交格式（源码路径 / flag / 答案）交给学生；学生要提示时用 hint problemId=${problem.id}，提交后用 grade problemId=${problem.id} 评分。同一程序还可以继续用 create_problem 出更多题，难度按各自方向的星级来。`,
+      ].filter(line => line !== '').join('\n')
     }
 
     case 'hint': {
@@ -347,13 +374,18 @@ async function runAction(store, args, logger) {
       const hintLine = problem.hintCount > 0
         ? `本题索要提示 ${problem.hintCount} 次，经验系数 ×${result.multiplier.toFixed(2)}。`
         : '本题未索要提示，全额结算。'
+      const rating = store.ratings().find(item => item.id === problem.category)
+      const ratingLine = rating === undefined
+        ? ''
+        : `本题方向「${problem.categoryLabel}」当前 ${rating.stars}★（升星进度 ${Math.round(rating.progress * 100)}%${rating.failed > 0 ? `，失败 ${rating.failed} 次` : ''}）。`
       return [
         `评分完成：「${problem.title}」${result.score} 分，状态 ${problem.status === 'solved' ? '已解出' : '未通过（可重交）'}。`,
         `本次经验 +${result.delta} XP（满分 ${problem.worth}，按分数与提示折算后应得 ${result.xp}，已发放 ${problem.xpAwarded - result.delta}，补差额 ${result.delta}）。`,
         hintLine,
         result.after !== null ? `当前 Lv.${result.after.level}「${result.after.title}」｜ 经验 ${result.after.xp}（本级 ${result.after.into}/${result.after.need}）${levelLine}` : '',
+        ratingLine,
         result.problem.status === 'solved'
-          ? '这题已收进解题记录。下一步按新的出题建议继续（难度会随记录上涨）。'
+          ? '这题已收进解题记录。下一步按各方向的星级继续；一个方向的高分或失手只影响这个方向。'
           : '讲评后可以让学生修改重交；同一题重复提交只补差额经验。',
       ].filter(line => line !== '').join('\n')
     }
@@ -570,8 +602,8 @@ export async function apply(ctx, config) {
       text: [
         '## 逆向练习场',
         '本部署安装了「逆向练习场」插件：侧栏「逆向练习」页面展示学习者档案、等级称号、经验曲线、题目与解题记录、程序库与工具链配置，数据由 reverse_master 工具维护。',
-        '当用户想练逆向、破解、恶意代码分析、漏洞挖掘、APK 逆向或破解时：先调用 reverse_master action=get_profile 读取档案与解题记录，再按工具描述出题——真实写出并编译程序、登记程序与题目、按提示降权、真实审计后再评分。',
-        '经验只能由 reverse_master 的 grade 发放，绝不在正文里自行编造经验、等级或升级；出题难度要随解题记录逐渐变难。',
+        '当用户想练逆向、破解、恶意代码分析、漏洞挖掘、APK 逆向或破解时：先调用 reverse_master action=get_profile 读取档案、各方向当前星级与解题记录，再按工具描述出题——各方向独立评级，按目标方向的星级出题，真实写出并编译程序、登记程序与题目、按提示降权、真实审计后再评分。',
+        '用户指定方向或难度时，用 action=get_profile category=<方向> difficulty=<1-5> 记录一次性偏好（用户说恢复自动则 clearPreference=true）；经验只能由 reverse_master 的 grade 发放，绝不在正文里自行编造经验、等级或升级；难度按方向平滑上涨，不要一次跳多档。',
         '恶意样本必须编译到配置的信任区目录；二进制漏洞挖掘题在 VMware 的 pwn-vm 虚拟机内进行；宿主没有的编译器（如 NASM 汇编）在 Kali 虚拟机内使用，用 launch app=kali 启动；缺工具链时先问用户要路径再用 save_config 保存。',
       ].join('\n'),
     }), 'reverse-master: prompt section')
@@ -632,3 +664,6 @@ export async function apply(ctx, config) {
 
 /** Re-exported for the page's static lists (kept out of the client bundle). */
 export { CATEGORIES, DIFFICULTIES, LANGUAGES, categoryLabel, languageById }
+
+/** Exported for host-side tests; the agent tool is the normal entry point. */
+export { runAction }

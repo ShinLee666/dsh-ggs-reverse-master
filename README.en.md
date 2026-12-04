@@ -10,7 +10,7 @@
 
 <p align="center">
   The AI writes and compiles a real program for every problem; you break it, and the AI audits your work before paying experience.<br>
-  Six directions · 40+ languages · unlimited levels · a solve record that drives difficulty · bilingual UI
+  Six directions · 40+ languages · unlimited levels · a per-direction difficulty curve · bilingual UI
 </p>
 
 <p align="center">
@@ -33,7 +33,8 @@ This plugin hands that work to the AI — and makes it impossible for the model 
 
 - **It must actually write and compile**: every problem maps to a runnable program on disk, and `create_program` verifies the path exists.
 - **No audit, no experience**: your source is compiled, run and reproduced; `grade` must carry real verification notes, and "trust me, I solved it" counts for nothing.
-- **Difficulty follows your record**: the AI reads your solve history and picks the next tier from your recent average, hardest solve and weak directions.
+- **Every direction is rated on its own**: being a 4★ CTF reverser does not start pwn at 4★. Each direction has its own stars and promotion progress; repeated high scores at that tier earn one star, slip-ups cost one, so the curve stays smooth instead of jumping a tier.
+- **Or pick the tier yourself**: choose a direction and 1–5★ (or "Suggested") on the Overview card; the AI records that choice for one problem and the automatic curve resumes afterwards.
 - **Hints cost you**: every hint multiplies the reward by 0.78 (floor 0.15). Want the full payout? Solve it yourself.
 - **Experience is host-side**: the plugin keeps the ledger, the page and the chat share one state, and nothing in the transcript can fake a number.
 - **Bilingual UI**: one click in the header, Chinese by default, remembered locally.
@@ -81,7 +82,7 @@ Restart or refresh the page afterwards; the **Reverse practice** entry appears i
 ## Usage
 
 1. On first open choose "Let the AI create it", or ask the AI to create the profile.
-2. Choose "New problem" or say "give me a reversing problem": the AI picks a tier and direction, writes and compiles the program, registers the problem, then hands you the objective, acceptance criteria and submission format.
+2. Choose "New problem" or say "give me a reversing problem": the AI picks a direction and that direction's current tier, writes and compiles the program, registers the problem, then hands you the objective, acceptance criteria and submission format. You can also pick the direction and star level yourself on the Overview card.
 3. Stuck? Ask for a hint — the AI records it and the problem's reward is discounted.
 4. When done, submit the answer or a source path: the AI reproduces it in the problem folder / VM / emulator before paying experience.
 5. Fill the missing toolchains on the Toolchain tab so the AI can hand out problems in those languages.
@@ -103,6 +104,7 @@ Restart or refresh the page afterwards; the **Reverse practice** entry appears i
 ### Experience and levels
 
 - Five difficulty tiers worth **10 / 25 / 50 / 90 / 150** experience.
+- **The curve is per direction**: each starts at the default tier; roughly 2 qualifying solves at that tier (90+ counts 1, 80–89 counts 0.82, 70–79 counts 0.6, hinted solves count less) earn one star, and about 2 failures at the current tier cost one. Both counts are configurable under Toolchain → Difficulty curve.
 - Payout = full reward × score ratio × hint factor (×0.78 per hint, floor ×0.15).
 - Level L needs `100 × 1.22^(L-1)` experience with no cap; titles climb from "Reverse Apprentice" to "Reverse Myth".
 - Re-submitting the same problem only tops up the difference, so the score cannot be farmed.
@@ -125,7 +127,7 @@ Restart or refresh the page afterwards; the **Reverse practice** entry appears i
 dsh-ggs-reverse-master/
 ├── index.js            Host plugin: reverse_master tool, system prompt, /reverse-master RPC
 ├── state.js            Profile, experience ledger, programs, problems, hints, submissions, config, probes
-├── catalog.js          Six directions, five tiers, 40+ languages, level and experience math
+├── catalog.js          Six directions, five tiers, per-direction curve math, 40+ languages, level and experience math
 ├── client.js           Browser page: sidebar entry and five tabs (zh/en switch)
 ├── cordis.patch.yml    Plugin row (dataRoot and default config)
 ├── index.json          Plugin market index read by the Discover tab
@@ -141,9 +143,9 @@ dsh-ggs-reverse-master/
 
 ## AI protocol (summary)
 
-1. `get_profile` reads the profile, experience rules, open problems and next-problem suggestion.
+1. `get_profile` reads the profile, experience rules, per-direction stars, open problems and the next-problem suggestion; pass `category=… difficulty=…` to record a one-shot choice (or `clearPreference=true` to return to automatic).
 2. `check_env` probes the toolchain; missing entries are requested from the user and saved with `save_config`.
-3. `create_program` registers a program that really exists (path is verified); `create_problem` attaches 1–N problems.
+3. `create_program` registers a program that really exists (path is verified); `create_problem` attaches 1–N problems, and omitting `difficulty` uses that direction's current stars.
 4. A hint request goes through `hint` (recorded once, returns the discounted factor).
 5. A submission is audited for real and then graded with `grade` (the `audit` field is mandatory); the tool computes experience and only tops up on re-submits.
 

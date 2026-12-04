@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Reverse practice",
-    "description": "AI-authored reverse-engineering practice arena: CTF reversing, software cracking, malware analysis, binary exploitation, APK reversing and APK cracking. Unlimited levels, experience by difficulty, less experience for every hint requested, plus a solve record and a local toolchain probe.",
+    "description": "AI-authored reverse-engineering practice arena: CTF reversing, software cracking, malware analysis, binary exploitation, APK reversing and APK cracking. Each direction is rated independently on a smooth difficulty curve, and you can pick the direction and star level yourself. Unlimited levels, experience by difficulty, less experience for every hint requested, plus a solve record and a local toolchain probe.",
     "detail": "docs/DETAIL.en.md"
   },
   "panel": "Reverse practice",

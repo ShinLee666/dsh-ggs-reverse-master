@@ -94,9 +94,20 @@ window.__ModuleLoader__.load({
       'overview.weak': '薄弱方向',
       'overview.none': '还没有数据。',
       'overview.create': '让 AI 出这道题',
+      'overview.planCategory': '方向',
+      'overview.planStars': '难度',
+      'overview.planAuto': '按建议',
+      'overview.planSend': '按选择出题',
+      'overview.planClear': '恢复自动',
+      'overview.planPreference': '已指定：{category} {stars}',
+      'overview.planHint': '每个方向单独评星：同一档连续拿高分才升一星，失手会降星；「按建议」优先补星级最低或还没巩固的方向。也可以自己指定方向和难度，出完这题自动恢复。',
+      'overview.catStars': '当前 {n}★',
+      'overview.catProgress': '升星 {p}%',
+      'overview.catFresh': '未练过',
+      'overview.catRecommended': '建议',
       'overview.rules': '经验规则',
       'overview.ruleHint': '提示系数 ×{decay}，下限 ×{floor}',
-      'overview.ruleNote': '基础经验 {base} XP（1★），更高难度按倍数上涨；默认难度 {defaultStars}★。每索要一次提示，本题经验就会永久打折。',
+      'overview.ruleNote': '基础经验 {base} XP（1★），更高难度按倍数上涨；各方向起始 {defaultStars}★，按方向独立升降。每索要一次提示，本题经验就会永久打折。',
       'overview.worthChip': '{stars}★ {label} {worth}XP',
       'overview.ladder': '等级阶梯',
       'overview.categories': '方向进度',
@@ -292,9 +303,20 @@ window.__ModuleLoader__.load({
       'overview.weak': 'Weak directions',
       'overview.none': 'No data yet.',
       'overview.create': 'Ask the AI for this problem',
+      'overview.planCategory': 'Direction',
+      'overview.planStars': 'Difficulty',
+      'overview.planAuto': 'Suggested',
+      'overview.planSend': 'Create with this choice',
+      'overview.planClear': 'Back to automatic',
+      'overview.planPreference': 'Chosen: {category} {stars}',
+      'overview.planHint': 'Every direction rates on its own: repeated high scores earn a star, slip-ups cost one. "Suggested" prioritises the lowest-rated or least consolidated direction. You may also pick a direction and star level; the automatic curve resumes after this problem.',
+      'overview.catStars': '{n}★ now',
+      'overview.catProgress': '{p}% to next star',
+      'overview.catFresh': 'not practised',
+      'overview.catRecommended': 'suggested',
       'overview.rules': 'Experience rules',
       'overview.ruleHint': 'Hint factor ×{decay}, floor ×{floor}',
-      'overview.ruleNote': 'Base reward {base} XP at 1★; higher tiers pay multiples. Default difficulty {defaultStars}★. Every hint permanently discounts this problem.',
+      'overview.ruleNote': 'Base reward {base} XP at 1★; higher tiers pay multiples. Every direction starts at {defaultStars}★ and rates independently. Every hint permanently discounts this problem.',
       'overview.worthChip': '{stars}★ {label} {worth} XP',
       'overview.ladder': 'Level ladder',
       'overview.categories': 'Progress by direction',
@@ -657,7 +679,7 @@ window.__ModuleLoader__.load({
     }
 
     /** View state that survives tab switches and the AI handoff that closes the panel. */
-    const viewMemory = { tab: 'overview', category: 'all', status: 'all', open: {}, draft: null, draftDirty: false, showAllToolchain: false }
+    const viewMemory = { tab: 'overview', category: 'all', status: 'all', open: {}, draft: null, draftDirty: false, showAllToolchain: false, planCategory: 'auto', planStars: 0 }
 
     // ------------------------------------------------------------ components
     function SidebarIcon({ size }) {
@@ -827,6 +849,26 @@ window.__ModuleLoader__.load({
           return item === undefined ? String(id) : localized(item.label, item.labelEn)
         })
         .filter(label => label !== '')
+      const suggestedCategory = categories.find(entry => String(entry?.id) === String(suggestion.category))
+      const preference = suggestion.preference !== null && typeof suggestion.preference === 'object' ? suggestion.preference : null
+      const preferenceCategory = preference !== null && typeof preference.category === 'string' ? preference.category : ''
+      const preferenceStars = preference === null ? 0 : Math.max(0, Math.min(5, Math.round(num(preference.difficulty))))
+      const hasPreference = preference !== null && (preferenceCategory !== '' || preferenceStars > 0)
+      const categoryLabelOf = (id) => {
+        const item = categories.find(entry => String(entry?.id) === String(id))
+        return item === undefined ? String(id ?? '') : String(localized(item?.label, item?.labelEn) ?? '')
+      }
+      const [planCategory, setPlanCategoryState] = useState(() => viewMemory.planCategory ?? 'auto')
+      const [planStars, setPlanStarsState] = useState(() => viewMemory.planStars ?? 0)
+      const setPlanCategory = value => { viewMemory.planCategory = value; setPlanCategoryState(value) }
+      const setPlanStars = value => { viewMemory.planStars = value; setPlanStarsState(value) }
+      const planChoice = planCategory === 'auto' && planStars === 0
+        ? null
+        : {
+          category: planCategory === 'auto' ? '' : planCategory,
+          stars: planStars,
+          label: planCategory === 'auto' ? '' : categoryLabelOf(planCategory),
+        }
 
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
         h(LevelCard, { t, profile }),
@@ -840,6 +882,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'rm-card-title' }, t('overview.suggestion')),
             h('div', { className: 'rm-actions', style: { marginTop: 8 } },
               h(Chip, { tone: 'warn' }, t('overview.stars', { n: stars })),
+              suggestedCategory === undefined ? null : h(Chip, { tone: 'info' }, String(localized(suggestedCategory?.label, suggestedCategory?.labelEn) ?? '')),
               h('span', { className: 'rm-stars', 'aria-hidden': true }, '★'.repeat(stars))),
             h('p', { className: 'rm-sub' }, String(localized(suggestion.reason, suggestion.reasonEn) ?? '')),
             weak.length > 0
@@ -847,8 +890,35 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'rm-label' }, t('overview.weak')),
                 weak.map(label => h(Chip, { key: label, tone: 'muted' }, label)))
               : null,
-            h('div', { className: 'rm-actions', style: { marginTop: 12 } },
-              h(Button, { size: 'sm', variant: 'primary', disabled: rt.sending === true, onClick: () => { void rt.sendPrompt(prompts.practice()) } }, t('overview.create')))),
+            h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '0.5px solid var(--dsw-alias-border-l4,rgba(255,255,255,.09))' } },
+              h('div', { className: 'rm-actions' },
+                h('span', { className: 'rm-label' }, t('overview.planCategory')),
+                h(Button, { size: 'sm', variant: planCategory === 'auto' ? 'primary' : undefined, disabled: rt.sending === true, onClick: () => setPlanCategory('auto') }, t('overview.planAuto')),
+                categories.map(item => h(Button, {
+                  key: String(item?.id ?? ''),
+                  size: 'sm',
+                  variant: planCategory === String(item?.id ?? '') ? 'primary' : undefined,
+                  disabled: rt.sending === true,
+                  onClick: () => setPlanCategory(String(item?.id ?? '')),
+                }, String(localized(item?.label, item?.labelEn) ?? '')))),
+              h('div', { className: 'rm-actions', style: { marginTop: 8 } },
+                h('span', { className: 'rm-label' }, t('overview.planStars')),
+                h(Button, { size: 'sm', variant: planStars === 0 ? 'primary' : undefined, disabled: rt.sending === true, onClick: () => setPlanStars(0) }, t('overview.planAuto')),
+                [1, 2, 3, 4, 5].map(n => h(Button, {
+                  key: String(n),
+                  size: 'sm',
+                  variant: planStars === n ? 'primary' : undefined,
+                  disabled: rt.sending === true,
+                  onClick: () => setPlanStars(n),
+                }, t('problems.stars', { n })))),
+              h('div', { className: 'rm-actions', style: { marginTop: 10 } },
+                h(Button, { size: 'sm', variant: 'primary', disabled: rt.sending === true, onClick: () => { void rt.sendPrompt(prompts.practice(planChoice)) } }, planChoice === null ? t('overview.create') : t('overview.planSend')),
+                hasPreference ? h(Button, { size: 'sm', disabled: rt.sending === true, onClick: () => { void rt.sendPrompt(prompts.clearPreference()) } }, t('overview.planClear')) : null,
+                hasPreference ? h(Chip, { tone: 'info' }, t('overview.planPreference', {
+                  category: preferenceCategory !== '' ? categoryLabelOf(preferenceCategory) : t('overview.planAuto'),
+                  stars: preferenceStars > 0 ? t('problems.stars', { n: preferenceStars }) : '',
+                })) : null),
+              h('div', { className: 'rm-hintline' }, t('overview.planHint')))),
           h('section', { className: 'rm-card' },
             h('div', { className: 'rm-card-title' }, t('overview.rules')),
             h('div', { className: 'rm-actions', style: { marginTop: 8 } },
@@ -890,12 +960,20 @@ window.__ModuleLoader__.load({
                 const total = num(item?.total)
                 const solved = num(item?.solved)
                 const avg = num(item?.avgScore)
+                const itemStars = Math.max(1, Math.min(5, Math.round(num(item?.stars, 1))))
+                const progress = Math.max(0, Math.min(1, num(item?.progress)))
                 return h('div', { className: 'rm-catrow', key: String(item?.id ?? '') },
                   h('div', { className: 'rm-catname' },
-                    h('span', null, String(localized(item?.label, item?.labelEn) ?? '')),
-                    h('div', { className: 'rm-hintline' }, t('overview.categoryLine', { solved, total, avg }))),
+                    h('div', { className: 'rm-actions' },
+                      h('span', { style: { fontSize: 12.5, fontWeight: 500 } }, String(localized(item?.label, item?.labelEn) ?? '')),
+                      h(Chip, { tone: 'warn' }, t('overview.catStars', { n: itemStars })),
+                      item?.recommended === true ? h(Chip, { tone: 'info' }, t('overview.catRecommended')) : null),
+                    h('div', { className: 'rm-hintline' },
+                      t('overview.categoryLine', { solved, total, avg }),
+                      ' ｜ ',
+                      solved > 0 ? t('overview.catProgress', { p: Math.round(progress * 100) }) : t('overview.catFresh'))),
                   h('div', { className: 'rm-mini', style: { width: 96 }, 'aria-hidden': true },
-                    h('i', { style: { width: `${Math.max(0, Math.min(100, avg))}%` } })))
+                    h('i', { style: { width: `${Math.round(progress * 100)}%` } })))
               })))))
     }
 
@@ -1639,16 +1717,37 @@ window.__ModuleLoader__.load({
         `I am submitting my answer for "${problem.title}" (id=${problem.id}). Verify it for real and then grade it.`,
       )),
       moreProblems: program => p(say(
-        `请基于程序「${program.title}」（id=${program.id}，${program.languageLabel}）再出 2~3 道不同角度的题，难度按我的解题记录递进，并用 reverse_master create_problem 登记。`,
-        `Based on the program "${program.title}" (id=${program.id}, ${program.languageLabel}), create 2-3 more problems from different angles, raising the difficulty with my solve record, and register them with reverse_master create_problem.`,
+        `请基于程序「${program.title}」（id=${program.id}，${program.languageLabel}）再出 2~3 道不同角度的题，按该方向当前星级出题（不要手动跳档），并用 reverse_master create_problem 登记。`,
+        `Based on the program "${program.title}" (id=${program.id}, ${program.languageLabel}), create 2-3 more problems from different angles at that direction's current star level (do not jump tiers manually), and register them with reverse_master create_problem.`,
       )),
-      practice: () => p(say(
-        '请按我当前的解题记录与出题建议，出一道新的实战题：真实写出并编译程序到题目目录，再登记程序与题目，然后把目标与提交格式交给我。',
-        'Following my current solve record and the next-problem suggestion, create a new practical problem: actually write and compile a program into the problem folder, register both the program and the problem, then hand me the objectives and the submission format.',
+      practice: (choice) => {
+        const category = choice !== null && typeof choice === 'object' && typeof choice.category === 'string' ? choice.category : ''
+        const stars = choice !== null && typeof choice === 'object' ? Math.max(0, Math.min(5, Math.round(Number(choice.stars) || 0))) : 0
+        const label = choice !== null && typeof choice === 'object' && typeof choice.label === 'string' ? choice.label : ''
+        if (category === '' && stars === 0) {
+          return p(say(
+            '请按我当前的解题记录与出题建议，出一道新的实战题：真实写出并编译程序到题目目录，再登记程序与题目，然后把目标、提交格式与验收标准交给我。',
+            'Following my current solve record and the per-direction suggestion, create a new practical problem: actually write and compile a program into the problem folder, register both the program and the problem, then hand me the objectives, submission format and acceptance criteria.',
+          ))
+        }
+        const target = category !== '' ? `方向【${label || category}】` : '方向按建议'
+        const level = stars >= 1 ? `${stars}★ 难度` : '难度按该方向当前星级'
+        const record = [
+          category !== '' ? `category=${category}` : '',
+          stars >= 1 ? `difficulty=${stars}` : '',
+        ].filter(Boolean).join(' ')
+        return p(say(
+          `请出一道${target}、${level}的实战题：先用 reverse_master action=get_profile${record !== '' ? ` ${record}` : ''} 记录我的选择（一次性偏好），再真实写出并编译程序到题目目录、登记程序与题目，然后把目标、提交格式与验收标准交给我。如果我指定的难度高于该方向当前星级，也按我的选择出，但请先说明差距。`,
+          `Create a practical problem for ${category !== '' ? `direction "${label || category}"` : 'the suggested direction'} at ${stars >= 1 ? `${stars}★` : "that direction's current star level"}: first record my choice with reverse_master action=get_profile${record !== '' ? ` ${record}` : ''} (one-shot preference), then actually write and compile a program into the problem folder, register both, and hand me the objectives, submission format and acceptance criteria.`,
+        ))
+      },
+      clearPreference: () => p(say(
+        '请清除我指定的出题方向与难度，回到按各方向星级自动推荐的曲线：先用 reverse_master action=get_profile clearPreference=true 清除，再告诉我各方向当前星级与下一题建议。',
+        'Clear my chosen direction and difficulty and go back to the automatic per-direction curve: call reverse_master action=get_profile clearPreference=true, then show each direction\'s current stars and the next suggestion.',
       )),
       review: () => p(say(
-        '请读取逆向练习场状态，分析我的等级、薄弱方向与提示使用情况，给出下一步最值得做的 3 件事。',
-        'Read the arena state, analyse my level, weak directions and hint usage, then give me the three most valuable next steps.',
+        '请读取逆向练习场状态，分析我的等级、各方向当前星级与升星进度、薄弱方向与提示使用情况，给出下一步最值得做的 3 件事。',
+        'Read the arena state, analyse my level, each direction\'s current stars and promotion progress, weak directions and hint usage, then give me the three most valuable next steps.',
       )),
       config: () => p(say(
         '我的工具链路径变了，请用 reverse_master check_env 重新检查，缺什么就问我，我把路径发你后请用 save_config 保存。',
@@ -1791,6 +1890,8 @@ window.__ModuleLoader__.load({
           viewMemory.category = 'all'
           viewMemory.status = 'all'
           viewMemory.open = {}
+          viewMemory.planCategory = 'auto'
+          viewMemory.planStars = 0
           setTab('overview')
           setDialog(null)
           setNotice({ kind: 'ok', text: t('notice.reset', { backup: String(result?.backup ?? '—') }) })

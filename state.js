@@ -12,8 +12,8 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {
-  BASE_PROBLEM_XP, CATEGORIES, DIFFICULTIES, EXTRA_TOOLS, LANGUAGES, LEVEL_RULE,
-  STATE_VERSION, awardedXp, categoryById, categoryLabel, difficultyByStars,
+  BASE_PROBLEM_XP, CATEGORIES, CURVE_DEFAULTS, DIFFICULTIES, EXTRA_TOOLS, LANGUAGES, LEVEL_RULE,
+  STATE_VERSION, awardedXp, categoryById, categoryLabel, categoryRatings, difficultyByStars,
   hintMultiplier, languageById, levelAt, levelLadder, levelNeed, problemWorth, titleOf,
 } from './catalog.js'
 
@@ -75,6 +75,9 @@ export const CONFIG_DEFAULTS = {
   growth: String(LEVEL_RULE.growth),
   hintDecay: '0.78',
   hintFloor: '0.15',
+  // Per-direction difficulty curve.
+  promoteNeed: String(CURVE_DEFAULTS.promoteNeed),
+  demoteNeed: String(CURVE_DEFAULTS.demoteNeed),
 }
 
 /** One configurable toolchain path per supported language (`tc_<language id>`). */
@@ -88,7 +91,7 @@ export const CONFIG_KEYS = [
   ...LANGUAGES.map(item => toolchainKey(item.id)),
 ]
 
-const NUMBER_KEYS = new Set(['defaultDifficulty', 'baseProblemXp', 'baseLevelXp', 'growth', 'hintDecay', 'hintFloor'])
+const NUMBER_KEYS = new Set(['defaultDifficulty', 'baseProblemXp', 'baseLevelXp', 'growth', 'hintDecay', 'hintFloor', 'promoteNeed', 'demoteNeed'])
 
 /**
  * Configuration form description for the browser page. The page renders these
@@ -152,11 +155,22 @@ export const CONFIG_SECTIONS = [
     ],
   },
   {
+    id: 'curve',
+    title: '难度曲线（按方向独立）',
+    description: '每个方向单独维护当前星级：在某一档连续拿到高分才升一星，连续失败会降一星；CTF 强不代表 pwn 也强，AI 出题按各自方向的星级定档。',
+    titleEn: 'Difficulty curve (per direction)',
+    descriptionEn: 'Each direction keeps its own star level: repeated high scores promote one star, repeated failures demote one. Strength in CTF never inflates pwn, and the AI picks each problem from its own direction\'s rating.',
+    fields: [
+      { key: 'promoteNeed', label: '升一星所需达标解题数', kind: 'number', min: 1, max: 6, step: 0.5, hint: '分数越高越算数：90 分以上记 1 次，80-89 记 0.82 次，70-79 记 0.6 次，60-69 记 0.35 次；默认 2 次。', labelEn: 'Good solves per star', hintEn: 'Higher scores count more: 90+ counts 1, 80-89 counts 0.82, 70-79 counts 0.6, 60-69 counts 0.35. Default 2.' },
+      { key: 'demoteNeed', label: '降一星所需失败次数', kind: 'number', min: 1, max: 6, step: 0.5, hint: '当前星级下失败（或低分通过）累计到该值才降一星，避免一次失手就掉档；默认 2 次。', labelEn: 'Failures per lost star', hintEn: 'Failures (and low passes) at the current tier must accumulate to this value before a star is lost. Default 2.' },
+    ],
+  },
+  {
     id: 'rules',
     title: '经验与等级规则',
     titleEn: 'Experience and level rules',
     fields: [
-      { key: 'defaultDifficulty', label: '默认难度（1-5）', kind: 'number', min: 1, max: 5, labelEn: 'Default difficulty (1-5)' },
+      { key: 'defaultDifficulty', label: '各方向起始星级', kind: 'number', min: 1, max: 5, hint: '每个方向评级的起点，也是还没有解题记录时的出题难度。', labelEn: 'Starting stars per direction', hintEn: 'Where every direction\'s rating starts, and the tier used before any solve record exists.' },
       { key: 'baseProblemXp', label: '基础经验（1★）', kind: 'number', min: 1, max: 1000, hint: '其余难度按 2.5 / 5 / 9 / 15 倍上涨。', labelEn: 'Base experience (1★)', hintEn: 'Higher tiers pay 2.5 / 5 / 9 / 15 times.' },
       { key: 'baseLevelXp', label: '1 级所需经验', kind: 'number', min: 1, max: 100000, labelEn: 'XP for level 1' },
       { key: 'growth', label: '每级增长比例', kind: 'number', min: 1.01, max: 3, step: 0.01, hint: '升级需求 = 基础 × 比例^(等级-1)。', labelEn: 'Growth per level', hintEn: 'Requirement = base × ratio^(level-1).' },
@@ -308,6 +322,10 @@ function emptyState(overrides) {
     version: STATE_VERSION,
     profile: null,
     config,
+    // A one-shot target the learner asked for: which direction and/or which
+    // star level the next problem should use. Cleared when that problem is
+    // registered, so the automatic curve resumes afterwards.
+    preference: null,
     programs: [],
     problems: [],
     history: [],
@@ -340,6 +358,17 @@ function normalize(raw, overrides) {
     }
   } else {
     state.profile = null
+  }
+  const preference = state.preference
+  if (preference !== null && typeof preference === 'object') {
+    const category = typeof preference.category === 'string' && categoryById(preference.category) !== undefined ? preference.category : ''
+    const stars = Math.round(Number(preference.difficulty) || 0)
+    const difficulty = stars >= 1 && stars <= 5 ? stars : 0
+    state.preference = category !== '' || difficulty > 0
+      ? { category, difficulty, setAt: typeof preference.setAt === 'string' ? preference.setAt : now() }
+      : null
+  } else {
+    state.preference = null
   }
   for (const key of Object.keys(state.config)) {
     if (NUMBER_KEYS.has(key)) state.config[key] = String(state.config[key])
@@ -432,7 +461,23 @@ export class ArenaStore {
       hintDecay: Math.min(0.99, Math.max(0.1, number('hintDecay', 0.78))),
       hintFloor: Math.min(1, Math.max(0.01, number('hintFloor', 0.15))),
       defaultDifficulty: Math.max(1, Math.min(5, Math.round(number('defaultDifficulty', 2)))),
+      promoteNeed: Math.min(6, Math.max(1, number('promoteNeed', CURVE_DEFAULTS.promoteNeed))),
+      demoteNeed: Math.min(6, Math.max(1, number('demoteNeed', CURVE_DEFAULTS.demoteNeed))),
     }
+  }
+
+  /**
+   * Current star rating of every direction, derived from the solve record.
+   * @returns {Array<object>} one rating per direction, in catalog order.
+   */
+  ratings() {
+    const rule = this.rule()
+    return categoryRatings({
+      problems: this.state.problems,
+      defaultStars: rule.defaultDifficulty,
+      promoteNeed: rule.promoteNeed,
+      demoteNeed: rule.demoteNeed,
+    })
   }
 
   /** Experience table for every difficulty tier under the current rule. */
@@ -486,6 +531,45 @@ export class ArenaStore {
   }
 
   /**
+   * Record (or clear) the one-shot direction/difficulty the learner asked for.
+   * `get_profile` calls this as soon as the learner names a direction or star
+   * level, so the AI does not have to carry that choice between reading the
+   * profile and registering the problem. Registering the matching problem
+   * clears it and the automatic per-direction curve resumes.
+   * @param {{category?: string, difficulty?: number, clear?: boolean}} [input] - requested target.
+   * @returns {Promise<object|null>} the stored preference, or null when cleared.
+   */
+  async setPreference(input = {}) {
+    if (this.state.profile === null) throw new Error('档案尚未创建，请先 init_profile。')
+    if (input.clear === true) {
+      this.state.preference = null
+      this.touch()
+      await this.save()
+      return null
+    }
+    const category = typeof input.category === 'string' ? input.category.trim() : ''
+    if (category !== '' && categoryById(category) === undefined) {
+      throw new Error(`未知方向 ${category}；可用：${CATEGORIES.map(item => item.id).join(', ')}`)
+    }
+    const stars = Number(input.difficulty)
+    const hasStars = Number.isInteger(stars) && stars >= 1 && stars <= 5
+    if (category === '' && !hasStars) {
+      throw new Error('get_profile 需要 category（方向 id）或 difficulty（1-5 星）才能记录出题目标。')
+    }
+    // Each call states the whole target, so "difficulty only" means "any
+    // suggested direction at that tier" and "direction only" means "that
+    // direction at its own rating".
+    this.state.preference = {
+      category: category,
+      difficulty: hasStars ? stars : 0,
+      setAt: now(),
+    }
+    this.touch()
+    await this.save()
+    return this.state.preference
+  }
+
+  /**
    * Register a program the AI has actually produced on disk.
    * @param {object} input - title, path, language, build/run commands, description, tags.
    * @returns {Promise<object>} the stored program.
@@ -523,8 +607,14 @@ export class ArenaStore {
 
   /**
    * Register one question. A program may carry any number of questions.
+   *
+   * When the caller omits `difficulty`, the problem inherits the learner's
+   * one-shot preference first and otherwise the direction's current star rating,
+   * so a missing argument can never silently reset a strong direction to the
+   * global default. Registering a problem in the preferred direction consumes
+   * that preference.
    * @param {object} input - title, brief, category, difficulty, programId, targetPath, goals, language.
-   * @returns {Promise<object>} the stored problem.
+   * @returns {Promise<{problem: object, preference: object|null}>} stored problem and consumed preference.
    */
   async createProblem(input) {
     if (this.state.profile === null) throw new Error('档案尚未创建，请先 init_profile。')
@@ -536,7 +626,20 @@ export class ArenaStore {
     if (categoryById(category) === undefined) {
       throw new Error(`未知方向 ${category || '(空)'}；可用：${CATEGORIES.map(item => item.id).join(', ')}`)
     }
-    const stars = clampStars(input.difficulty ?? this.rule().defaultDifficulty)
+    const preference = this.state.preference !== null && typeof this.state.preference === 'object' ? this.state.preference : null
+    const preferenceCategory = preference !== null && typeof preference.category === 'string' ? preference.category : ''
+    // The requested star level only applies to the requested direction (or to
+    // any direction when the learner named no direction at all).
+    const preferenceApplies = preference !== null && (preferenceCategory === '' || preferenceCategory === category)
+    const preferredStars = preferenceApplies ? Math.round(Number(preference.difficulty) || 0) : 0
+    const rating = this.ratings().find(item => item.id === category)
+    const stars = clampStars(
+      Number.isInteger(input.difficulty)
+        ? input.difficulty
+        : preferredStars >= 1 && preferredStars <= 5
+          ? preferredStars
+          : (rating?.stars ?? this.rule().defaultDifficulty),
+    )
     const programId = typeof input.programId === 'string' && input.programId.trim() !== '' ? input.programId.trim() : null
     const program = programId === null ? null : this.state.programs.find(item => item.id === programId)
     if (programId !== null && program === undefined) throw new Error(`未知程序 ${programId}；请先 create_program。`)
@@ -588,9 +691,17 @@ export class ArenaStore {
     }
     this.state.problems.unshift(problem)
     if (this.state.problems.length > PROBLEM_LIMIT) this.state.problems = this.state.problems.slice(0, PROBLEM_LIMIT)
+    let consumed = null
+    if (preference !== null) {
+      const wanted = typeof preference.category === 'string' && preference.category !== '' ? preference.category : category
+      if (wanted === category) {
+        consumed = { ...preference }
+        this.state.preference = null
+      }
+    }
     this.touch()
     await this.save()
-    return problem
+    return { problem, preference: consumed }
   }
 
   /**
@@ -864,38 +975,96 @@ export class ArenaStore {
   }
 
   /**
-   * Difficulty and direction to hand out next, derived from the solve record.
-   * This is what makes the AI's questions get harder as the record grows.
-   * @returns {{difficulty:number, reason:string, categories:string[]}} recommendation.
+   * Direction and star level to hand out next.
+   *
+   * Ratings are per direction: someone at 4★ in CTF still starts pwn at its own
+   * level. The automatic pick first shores up a practised direction that fell
+   * below the default tier, then consolidates a direction still sitting at the
+   * default tier, then explores an untouched direction — so a strong direction
+   * never drags an unpractised one upward. A learner-supplied preference
+   * overrides the direction and/or the star level for exactly one problem.
+   * @returns {object} recommendation with every direction's rating.
    */
   suggestion() {
     const rule = this.rule()
-    const solved = this.state.problems.filter(problem => problem.status === 'solved')
-    if (solved.length === 0) {
-      return { difficulty: rule.defaultDifficulty, reason: '还没有解题记录，从默认难度开始。', reasonEn: 'No solve record yet — starting from the default difficulty.', categories: [] }
-    }
-    const recent = solved.slice(0, 5)
-    const average = Math.round(mean(recent.map(problem => problem.score)))
-    const hardest = Math.max(...solved.map(problem => problem.difficulty))
-    let difficulty = hardest
-    if (average >= 85 && hardest < 5) difficulty = hardest + 1
-    else if (average < 60 && hardest > 1) difficulty = hardest - 1
-    const byCategory = new Map()
-    for (const problem of solved) {
-      const list = byCategory.get(problem.category) ?? []
-      list.push(problem.score)
-      byCategory.set(problem.category, list)
-    }
-    const weak = [...byCategory.entries()]
-      .map(([category, scores]) => ({ category, average: mean(scores), count: scores.length }))
-      .filter(item => item.average < 70 || item.count === 0)
-      .sort((left, right) => left.average - right.average)
+    const ratings = this.ratings()
+    const byId = new Map(ratings.map(item => [item.id, item]))
+    const preference = this.state.preference !== null && typeof this.state.preference === 'object' ? this.state.preference : null
+    const preferredCategory = preference !== null && typeof preference.category === 'string' && byId.has(preference.category) ? preference.category : ''
+    const preferredStars = preference === null ? 0 : Math.round(Number(preference.difficulty) || 0)
+    const hasPreferredStars = preferredStars >= 1 && preferredStars <= 5
+    const order = CATEGORIES.map(item => item.id)
+    const compareRatings = (left, right) => (
+      left.stars - right.stars
+      || left.solved - right.solved
+      || (left.solved > 0 && right.solved > 0 ? left.avgScore - right.avgScore : 0)
+      || order.indexOf(left.id) - order.indexOf(right.id)
+    )
+    const practiced = ratings.filter(item => item.solved > 0 || item.failed > 0)
+    const untouched = ratings.filter(item => !practiced.includes(item))
+    const weakestPracticed = [...practiced].sort(compareRatings)[0]
+    const settling = practiced.filter(item => item.stars === rule.defaultDifficulty).sort(compareRatings)
+    // Automatic direction: shore up a genuinely weak practised direction first,
+    // then consolidate one that is still at the default tier, then explore an
+    // untouched direction — never let a strong direction drag others upward.
+    const auto = (weakestPracticed !== undefined && weakestPracticed.stars < rule.defaultDifficulty)
+      ? weakestPracticed
+      : (settling[0] ?? untouched[0] ?? weakestPracticed ?? ratings[0])
+    const autoHint = auto === weakestPracticed && auto.stars < rule.defaultDifficulty
+      ? '该方向星级最低，优先补短板'
+      : auto === settling[0]
+        ? `该方向还在当前档位巩固，升星进度 ${Math.round(auto.progress * 100)}%`
+        : untouched.includes(auto)
+          ? '该方向还没练过，按默认档起步'
+          : '各方向都练过，选星级最低的继续'
+    const autoHintEn = auto === weakestPracticed && auto.stars < rule.defaultDifficulty
+      ? 'lowest-rated direction first'
+      : auto === settling[0]
+        ? `still consolidating this tier (${Math.round(auto.progress * 100)}% to the next star)`
+        : untouched.includes(auto)
+          ? 'not practised yet — starting at the default tier'
+          : 'every direction has history; picking the lowest rating'
+    const categoryId = preferredCategory !== '' ? preferredCategory : auto.id
+    const target = byId.get(categoryId) ?? auto
+    const difficulty = hasPreferredStars ? preferredStars : target.stars
+    const chosen = preferredCategory !== '' || hasPreferredStars
+    const solvedTotal = ratings.reduce((sum, item) => sum + item.solved, 0)
+    const weak = [...ratings]
+      .sort((left, right) => left.stars - right.stars || left.solved - right.solved || left.avgScore - right.avgScore)
       .slice(0, 3)
-      .map(item => item.category)
-    const untouched = CATEGORIES.filter(item => !byCategory.has(item.id)).map(item => item.id)
-    const reason = `已解 ${solved.length} 题，最近 ${recent.length} 题平均 ${average} 分，最高难度 ${hardest}★ → 建议 ${difficulty}★。`
-    const reasonEn = `${solved.length} solved, last ${recent.length} average ${average} pts, hardest ${hardest}★ → suggests ${difficulty}★.`
-    return { difficulty, reason, reasonEn, categories: [...weak, ...untouched].slice(0, 3) }
+      .map(item => item.id)
+    const choiceParts = []
+    const choicePartsEn = []
+    if (preferredCategory !== '') {
+      choiceParts.push(`方向【${categoryLabel(preferredCategory)}】`)
+      choicePartsEn.push(`direction ${byId.get(preferredCategory)?.en ?? preferredCategory}`)
+    }
+    if (hasPreferredStars) {
+      choiceParts.push(`难度 ${preferredStars}★`)
+      choicePartsEn.push(`${preferredStars}★ difficulty`)
+    }
+    const reason = chosen
+      ? `你指定了${choiceParts.join('、')}，这一题按你的选择出（一次性，出题后恢复自动曲线）。`
+      : solvedTotal === 0
+        ? `还没有解题记录，先按默认 ${rule.defaultDifficulty}★ 起步；每个方向独立评级，之后各自升星。`
+        : `已解 ${solvedTotal} 题；${autoHint}。`
+    const reasonEn = chosen
+      ? `You asked for ${choicePartsEn.join(' and ')}; this problem follows that choice (one-shot, then the automatic curve resumes).`
+      : solvedTotal === 0
+        ? 'No solve record yet — starting at the default tier; every direction rates independently.'
+        : `${solvedTotal} solved; ${autoHintEn}.`
+    return {
+      difficulty,
+      category: categoryId,
+      chosen,
+      reason,
+      reasonEn,
+      categories: weak,
+      byCategory: ratings.map(item => ({ ...item, recommended: item.id === categoryId })),
+      preference: preference === null
+        ? null
+        : { category: preferredCategory, difficulty: hasPreferredStars ? preferredStars : 0 },
+    }
   }
 
   /** @returns {object} the document the browser page renders. */
@@ -903,16 +1072,23 @@ export class ArenaStore {
     const profile = this.profileView()
     const rule = this.rule()
     const levels = profile === null ? levelLadder(rule, 1, 8) : levelLadder(rule, Math.max(1, profile.level), 8)
+    const suggestion = this.suggestion()
+    const ratingById = new Map(suggestion.byCategory.map(item => [item.id, item]))
     const byCategory = CATEGORIES.map((category) => {
       const items = this.state.problems.filter(problem => problem.category === category.id)
       const solved = items.filter(problem => problem.status === 'solved')
+      const rating = ratingById.get(category.id)
       return {
         id: category.id,
         label: category.label,
         labelEn: category.en,
         total: items.length,
-        solved: solved.length,
-        avgScore: solved.length > 0 ? Math.round(mean(solved.map(problem => problem.score))) : 0,
+        solved: rating?.solved ?? solved.length,
+        failed: rating?.failed ?? 0,
+        avgScore: rating?.avgScore ?? (solved.length > 0 ? Math.round(mean(solved.map(problem => problem.score))) : 0),
+        stars: rating?.stars ?? rule.defaultDifficulty,
+        progress: rating?.progress ?? 0,
+        recommended: suggestion.category === category.id,
       }
     })
     const solvedProblems = this.state.problems.filter(problem => problem.status === 'solved')
@@ -944,6 +1120,8 @@ export class ArenaStore {
         hintDecay: rule.hintDecay,
         hintFloor: rule.hintFloor,
         defaultDifficulty: rule.defaultDifficulty,
+        promoteNeed: rule.promoteNeed,
+        demoteNeed: rule.demoteNeed,
       },
       programs: this.state.programs.map(program => ({
         ...program,
@@ -991,7 +1169,8 @@ export class ArenaStore {
         firstSolveAt: solvedProblems.reduce((earliest, problem) => (earliest === '' || (problem.solvedAt ?? '') < earliest ? problem.solvedAt ?? '' : earliest), ''),
         lastSolveAt: solvedProblems.reduce((latest, problem) => ((problem.solvedAt ?? '') > latest ? problem.solvedAt ?? '' : latest), ''),
       },
-      suggestion: this.suggestion(),
+      suggestion,
+      preference: this.state.preference,
       dataRoot: this.dataRoot,
       updatedAt: now(),
     }
@@ -1015,7 +1194,16 @@ export class ArenaStore {
     const worths = view.difficulties.map(item => `${item.stars}★=${item.worth}`).join(' ')
     lines.push(`经验规则：难度经验 ${worths}；每索要 1 次提示经验 ×${view.rule.hintDecay}（下限 ×${view.rule.hintFloor}）；等级需求 = ${view.levels.baseLevelXp} × ${view.levels.growth}^(等级-1)。`)
     const suggestion = view.suggestion
-    lines.push(`出题建议：${suggestion.difficulty}★（${suggestion.reason}${suggestion.categories.length > 0 ? ` 薄弱方向：${suggestion.categories.map(id => categoryLabel(id)).join('、')}` : ''}）`)
+    lines.push(`出题建议：${suggestion.difficulty}★ ${categoryLabel(suggestion.category)}（${suggestion.reason}${suggestion.categories.length > 0 ? ` 薄弱方向：${suggestion.categories.map(id => categoryLabel(id)).join('、')}` : ''}）`)
+    const ratingLine = suggestion.byCategory.map(item => (
+      `${item.label} ${item.stars}★${item.solved > 0 ? `（升星 ${Math.round(item.progress * 100)}%，均 ${item.avgScore} 分）` : '（未练）'}`
+    )).join(' ｜ ')
+    lines.push(`方向星级（各自独立）：${ratingLine}`)
+    lines.push(`难度曲线：每个方向升 1 星约需 ${view.rule.promoteNeed} 次达标解题（90+ 记 1 次、80-89 记 0.82 次、70-79 记 0.6 次），降 1 星约需 ${view.rule.demoteNeed} 次失败；按目标方向的星级出题，不要把某个方向的高星套到其他方向。`)
+    if (view.preference !== null && typeof view.preference === 'object') {
+      const prefLabel = view.preference.category ? categoryLabel(view.preference.category) : '按建议方向'
+      lines.push(`学生指定（一次性）：${prefLabel}${view.preference.difficulty >= 1 ? ` ${view.preference.difficulty}★` : '（按该方向当前星级）'}；登记对应题目后自动清除，回到自动曲线。`)
+    }
     const open = view.problems.filter(problem => problem.status !== 'solved').slice(0, 8)
     if (open.length > 0) {
       lines.push('待解题目（id ｜ 难度 ｜ 方向 ｜ 标题 ｜ 提示次数）：')

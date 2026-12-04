@@ -1,9 +1,12 @@
 {
   "name": "dsh-reverse-master",
-  "version": "1.0.0",
-  "description": "Reverse-practice arena: AI-authored problems over CTF reversing, software cracking, malware analysis, binary exploitation, APK reversing and APK cracking, with unlimited levels, difficulty-based experience, hint decay, solve records and toolchain detection.",
+  "version": "1.1.0",
+  "description": "Reverse-practice arena: AI-authored problems over CTF reversing, software cracking, malware analysis, binary exploitation, APK reversing and APK cracking, with a per-direction difficulty curve, unlimited levels, difficulty-based experience, hint decay, solve records and toolchain detection.",
   "type": "module",
   "main": "index.js",
+  "scripts": {
+    "test": "node test/curve.test.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

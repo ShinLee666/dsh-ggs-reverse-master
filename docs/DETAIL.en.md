@@ -21,20 +21,23 @@ Six directions; every problem belongs to one of them:
 
 ### Authoring
 
-- **One program can carry several problems**: the AI registers a program with `create_program` (the path is verified to exist), then registers 1–N problems against it with `create_problem`.
+- **Every direction is rated independently**: the six directions keep their own star level and promotion progress. The AI sets each problem's tier from its own direction's stars — a 4★ CTF record never lifts pwn — and the default curve needs about 2 qualifying solves per star and 2 failures per lost star, so it stays smooth instead of jumping tiers.
+- **You can choose**: the Overview card's "What to hand out next" lets you pick a direction and 1–5★ (or "Suggested"); the AI records that choice for one problem and the automatic curve resumes afterwards (tool side: `get_profile category=… difficulty=…`, `clearPreference=true` to go back).
+- **One program can carry several problems**: the AI registers a program with `create_program` (the path is verified to exist), then registers 1–N problems against it with `create_problem`; omitting `difficulty` uses that direction's current stars.
 - A program is not limited to a tiny check: it can be a full tool, with problems drawn from algorithm recovery, protocols, patch points, IOCs, flags, and so on.
 - 40+ languages: C, C++, assembly, Rust, Go, Zig, Python, JavaScript, TypeScript, Java, Kotlin, Scala, C#, F#, VB.NET, Object Pascal, D, Swift, Dart, Ruby, PHP, Perl, Lua, Haskell, OCaml, Elixir, Erlang, Clojure, Nim, Crystal, Fortran, COBOL, Ada, R, Julia, MATLAB, Prolog, Tcl, PowerShell, Bash, Batch, WebAssembly, Solidity, Groovy. Build/run recipes and reversing notes are stored with each problem's language.
 
 ### Experience and levels
 
 - Five difficulty tiers worth **10 / 25 / 50 / 90 / 150** experience (the 10 of a 1★ problem is the base; higher tiers scale by 2.5 / 5 / 9 / 15).
+- **The curve is per direction**: each direction starts at the default tier; about 2 qualifying solves at that tier earn one star (90+ counts 1, 80–89 counts 0.82, 70–79 counts 0.6, 60–69 counts 0.35; each hint discounts a solve by 0.12, to a 0.5 floor), and about 2 failures at the current tier cost one. Both counts are configurable on the Toolchain tab. Solving above the current rating catches the rating up to the proven tier.
 - Payout = full reward × score ratio × hint factor. **Each hint multiplies the factor by 0.78**, down to a floor of 0.15; hint counts are stored on the problem and in the solve record.
 - No level cap: level L costs `100 × 1.22^(L-1)` experience, and both base and ratio are configurable. Titles climb through Reverse Apprentice, Rising Reverser, Skilled Reverser, Veteran Reverser, Reverse Expert, Reverse Master, Reverse Grandmaster, Living Legend, Reverse Myth.
 - Re-submitting the same problem only tops up the difference, so the score cannot be farmed.
 
 ### Profile and solve record
 
-The profile card shows nickname, level, title, progress inside the level, experience to the next level, solved/open counts, average score and total hints. The solve record stores each problem's **title, brief, direction, difficulty, full reward, paid experience, hint count, score and submission time**. The AI reads it to choose the next difficulty from the recent average, hardest solve and weak directions — the better the record, the harder the next problem.
+The profile card shows nickname, level, title, progress inside the level, experience to the next level, solved/open counts, average score and total hints. The solve record stores each problem's **title, brief, direction, difficulty, full reward, paid experience, hint count, score and submission time**, and the Overview tab also shows every direction's current stars and promotion progress. The AI picks each problem's tier from its own direction's rating, so a strong direction never inflates the others.
 
 The Toolchain form configures the malware trust folder, problem and source folders, VMware folder and `.vmx`, both VM accounts (pwn-vm and Kali), gdb, the Android emulator, adb, apktool, jadx, Frida, IDA, Ghidra, x64dbg, radare2, binwalk, Python, and one toolchain path per language (`tc_<language id>`).
 
@@ -47,13 +50,13 @@ One-click launch of VMware (through `vmrun`, falling back to the VMware UI), Kal
 ## Usage
 
 1. On first open enter a nickname to create the profile, or choose "Let the AI create it".
-2. Choose "New problem" or tell the AI "give me a reversing problem": it picks the difficulty from your record, writes and compiles the program, registers the problem, then hands you the objective and submission format.
+2. Choose "New problem" or tell the AI "give me a reversing problem": it picks a direction and that direction's current tier, writes and compiles the program, registers the problem, then hands you the objective and submission format. You can also pick the direction and star level yourself on the Overview card.
 3. Ask for a hint when stuck (it discounts the reward); submit when done and the AI audits for real before paying experience.
 4. Fill the missing toolchains on the Toolchain tab so the AI can author problems in those languages.
 
 ## Data and implementation
 
-- The Host persists the profile, experience ledger, programs, problems, hints, submissions and configuration in `$DSH_HOME/reverse-master/state.json` (override with `dataRoot`); writes are atomic and corrupt files are backed up. Generated programs default to `samples/` under the data folder and sources to `workspace/`.
+- The Host persists the profile, experience ledger, programs, problems, hints, submissions, the one-shot authoring target (direction/tier) and the configuration in `$DSH_HOME/reverse-master/state.json` (override with `dataRoot`); writes are atomic and corrupt files are backed up. Direction ratings are derived from the solve record on every read and are not stored separately. Generated programs default to `samples/` under the data folder and sources to `workspace/`.
 - The page reads the same state over the `/reverse-master` RPC channel and never keeps its own copy.
 - Experience is computed only on the Host: the AI registers programs and problems, records hints and submits grades through the `reverse_master` tool; experience or level-ups claimed in prose never take effect.
 - Authoring, hints and grading are all enforced by the tool: a program path must exist, malware samples must sit inside the trust folder, and a grade must carry verification notes.
