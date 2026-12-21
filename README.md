@@ -10,14 +10,14 @@
 
 <p align="center">
   AI 现场写出并编译真实程序来出题，你攻破它，AI 真实审计后按难度与提示结算经验。<br>
-  六个方向 · 四十多种语言 · 等级无上限 · 每个方向独立评级的难度曲线 · 界面中英切换
+  六个方向 · 四十多种语言 · 等级 Lv.1–Lv.999 · 每个方向独立评级的难度曲线 · 界面中英切换
 </p>
 
 <p align="center">
   <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/stargazers"><img src="https://img.shields.io/github/stars/ShinLee666/dsh-ggs-reverse-master?style=social" alt="GitHub stars"></a>
   <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/releases"><img src="https://img.shields.io/github/v/release/ShinLee666/dsh-ggs-reverse-master?sort=semver" alt="Release"></a>
   <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ShinLee666/dsh-ggs-reverse-master" alt="License"></a>
-  <img src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4f46e5" alt="DSH version">
+  <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.4-4f46e5" alt="DSH version">
   <img src="https://img.shields.io/badge/platform-Web-0ea5e9" alt="Platform">
   <img src="https://img.shields.io/badge/i18n-%E4%B8%AD%E6%96%87%20%2F%20English-0ea5e9" alt="i18n">
   <a href="https://shinlee666.github.io/dsh-ggs-reverse-master/index.json"><img src="https://img.shields.io/badge/index-Live-22c55e" alt="Plugin index"></a>
@@ -53,7 +53,7 @@
 
 ## 快速开始
 
-需要 DeepSeek Harness `>= 0.2.2-rc.5` 与一个可用的 AI 会话（出题、提示、评分都由当前会话的模型驱动）。
+需要 DeepSeek Harness `^0.3.0-rc.4` 与一个可用的 AI 会话（出题、提示、评分都由当前会话的模型驱动）。
 
 **方式一：从插件索引安装（推荐）**
 
@@ -106,7 +106,7 @@ dsh plugin --profile <profile> add /path/to/dsh-ggs-reverse-master
 - 难度 1~5 星，满分 **10 / 25 / 50 / 90 / 150** 经验。
 - **难度曲线按方向独立**：每个方向从默认档起步，同一档约 2 次达标解题（90+ 记 1 次，80-89 记 0.82 次，70-79 记 0.6 次，提示会打折）升 1 星；当前档位连续失败约 2 次降 1 星。升星/降星所需次数可在「工具链 → 难度曲线」里调。
 - 实际结算 = 满分 × 得分比例 × 提示系数（每次提示 ×0.78，下限 ×0.15）。
-- 升到 L 级需要 `100 × 1.22^(L-1)` 经验，无上限；称号从「逆向学徒」一路到「逆向神话」。
+- 等级范围 **Lv.1–Lv.999**：升到 L 级需要 `100 × 1.22^(L-1)` 经验，Lv.999 封顶且满级后经验仍会累计。称号按修仙境界递进，越往后等级跨度越大：炼气期（Lv.1–9）→ 筑基期（Lv.10–29）→ 金丹期（Lv.30–65）→ 元婴期（Lv.66–120）→ 化神期（Lv.121–200）→ 炼虚期（Lv.201–310）→ 合体期（Lv.311–460）→ 大乘期（Lv.461–680）→ 渡劫期（Lv.681–999）。
 - 同一题重复提交只补差额，刷不了分。
 
 ### 语言与工具链
@@ -151,7 +151,7 @@ dsh-ggs-reverse-master/
 
 ## 兼容性与限制
 
-- 需要 DSH `>= 0.2.2-rc.5`；桌面版与 Web 版都可运行。
+- 需要 DSH `^0.3.0-rc.4`（已适配 0.3.0-rc.4 的 Connection RPC 与 Client 会话接口）；桌面版与 Web 版都可运行。
 - 出题与评分依赖当前会话的模型能力；模型越强，题目质量越高。
 - 本机需要自行安装编译器 / 逆向工具；pwn 题依赖虚拟机，插件只负责启动与提示账号。
 - 恶意样本只允许落在信任区，插件不会在宿主机执行它。

@@ -73,8 +73,8 @@
         "zh": "逆向练习场"
       },
       "description": {
-        "en": "AI writes and compiles the target, you break it: CTF reversing, cracking, malware analysis, binary exploitation and APK; each direction is rated independently on a smooth difficulty curve, and you can pick the direction and star level yourself. Unlimited levels, difficulty-based experience and hint decay.",
-        "zh": "AI 现场写出并编译程序来出题，你负责攻破它：CTF 逆向、软件破解、恶意代码分析、二进制漏洞挖掘与 APK；六个方向各自独立评级、难度平滑升降，也可以自己指定方向与星级。等级无上限，按难度结算经验，提示越多经验越少。"
+        "en": "AI writes and compiles the target, you break it: CTF reversing, cracking, malware analysis, binary exploitation and APK; each direction is rated independently on a smooth difficulty curve, and you can pick the direction and star level yourself. Levels Lv.1–Lv.999, difficulty-based experience and hint decay.",
+        "zh": "AI 现场写出并编译程序来出题，你负责攻破它：CTF 逆向、软件破解、恶意代码分析、二进制漏洞挖掘与 APK；六个方向各自独立评级、难度平滑升降，也可以自己指定方向与星级。等级范围 Lv.1–Lv.999，按难度结算经验，提示越多经验越少。"
       },
       "icon": "icons/reverse-master.svg",
       "author": "ShinLee666",

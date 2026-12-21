@@ -1,6 +1,6 @@
 # Reverse Master
 
-"Reverse practice" is a global page in the DSH sidebar: the AI writes and compiles a real program for every problem, you break it and submit, and the AI audits the work before paying experience according to difficulty and hints. Levels have no upper bound and each level costs a fixed ratio more than the last.
+"Reverse practice" is a global page in the DSH sidebar: the AI writes and compiles a real program for every problem, you break it and submit, and the AI audits the work before paying experience according to difficulty and hints. Levels run from Lv.1 to Lv.999, and each level costs a fixed ratio more than the last.
 
 The page carries its own Chinese/English switch (`EN / 中文` in the header). Chinese is the default and the choice is remembered locally.
 
@@ -32,12 +32,12 @@ Six directions; every problem belongs to one of them:
 - Five difficulty tiers worth **10 / 25 / 50 / 90 / 150** experience (the 10 of a 1★ problem is the base; higher tiers scale by 2.5 / 5 / 9 / 15).
 - **The curve is per direction**: each direction starts at the default tier; about 2 qualifying solves at that tier earn one star (90+ counts 1, 80–89 counts 0.82, 70–79 counts 0.6, 60–69 counts 0.35; each hint discounts a solve by 0.12, to a 0.5 floor), and about 2 failures at the current tier cost one. Both counts are configurable on the Toolchain tab. Solving above the current rating catches the rating up to the proven tier.
 - Payout = full reward × score ratio × hint factor. **Each hint multiplies the factor by 0.78**, down to a floor of 0.15; hint counts are stored on the problem and in the solve record.
-- No level cap: level L costs `100 × 1.22^(L-1)` experience, and both base and ratio are configurable. Titles climb through Reverse Apprentice, Rising Reverser, Skilled Reverser, Veteran Reverser, Reverse Expert, Reverse Master, Reverse Grandmaster, Living Legend, Reverse Myth.
+- Levels span **Lv.1–Lv.999**: level L costs `100 × 1.22^(L-1)` experience, and both base and ratio are configurable. Lv.999 is the cap; lifetime experience still accumulates there. Titles follow cultivation realms, with each later realm spanning more levels: Qi Refining (Lv.1–9), Foundation Establishment (Lv.10–29), Golden Core (Lv.30–65), Nascent Soul (Lv.66–120), Spirit Transformation (Lv.121–200), Void Refinement (Lv.201–310), Body Integration (Lv.311–460), Mahayana (Lv.461–680), Tribulation Transcendence (Lv.681–999).
 - Re-submitting the same problem only tops up the difference, so the score cannot be farmed.
 
 ### Profile and solve record
 
-The profile card shows nickname, level, title, progress inside the level, experience to the next level, solved/open counts, average score and total hints. The solve record stores each problem's **title, brief, direction, difficulty, full reward, paid experience, hint count, score and submission time**, and the Overview tab also shows every direction's current stars and promotion progress. The AI picks each problem's tier from its own direction's rating, so a strong direction never inflates the others.
+The profile card shows nickname, level, title, progress inside the level, experience to the next level (replaced by a maximum-level notice at the cap), solved/open counts, average score and total hints. The solve record stores each problem's **title, brief, direction, difficulty, full reward, paid experience, hint count, score and submission time**, and the Overview tab also shows every direction's current stars and promotion progress. The AI picks each problem's tier from its own direction's rating, so a strong direction never inflates the others.
 
 The Toolchain form configures the malware trust folder, problem and source folders, VMware folder and `.vmx`, both VM accounts (pwn-vm and Kali), gdb, the Android emulator, adb, apktool, jadx, Frida, IDA, Ghidra, x64dbg, radare2, binwalk, Python, and one toolchain path per language (`tc_<language id>`).
 
@@ -57,7 +57,7 @@ One-click launch of VMware (through `vmrun`, falling back to the VMware UI), Kal
 ## Data and implementation
 
 - The Host persists the profile, experience ledger, programs, problems, hints, submissions, the one-shot authoring target (direction/tier) and the configuration in `$DSH_HOME/reverse-master/state.json` (override with `dataRoot`); writes are atomic and corrupt files are backed up. Direction ratings are derived from the solve record on every read and are not stored separately. Generated programs default to `samples/` under the data folder and sources to `workspace/`.
-- The page reads the same state over the `/reverse-master` RPC channel and never keeps its own copy.
+- The page reads the same state over the DSH 0.3 Connection RPC channel `/reverse-master` and never keeps its own copy.
 - Experience is computed only on the Host: the AI registers programs and problems, records hints and submits grades through the `reverse_master` tool; experience or level-ups claimed in prose never take effect.
 - Authoring, hints and grading are all enforced by the tool: a program path must exist, malware samples must sit inside the trust folder, and a grade must carry verification notes.
 

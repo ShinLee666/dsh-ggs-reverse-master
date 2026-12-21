@@ -68,7 +68,7 @@ window.__ModuleLoader__.load({
       'notice.reset': '已重置练习场档案，备份在 {backup}',
       'notice.resetFailed': '重置失败：{msg}',
       'onboard.title': '创建你的逆向练习场档案',
-      'onboard.desc': '初始化后即可开始 AI 出题实战：CTF 逆向、软件破解、恶意代码分析、漏洞挖掘、APK 逆向与破解。等级从 Lv.1 起步且无上限，经验只由真实解题与审计发放。',
+      'onboard.desc': '初始化后即可开始 AI 出题实战：CTF 逆向、软件破解、恶意代码分析、漏洞挖掘、APK 逆向与破解。等级从 Lv.1 起步，最高 Lv.999，经验只由真实解题与审计发放。',
       'onboard.name': '你的昵称',
       'onboard.placeholder': '例如：逆向小林',
       'onboard.init': '创建档案',
@@ -85,6 +85,7 @@ window.__ModuleLoader__.load({
       'level.total': '累计经验 {xp}',
       'level.into': '本级经验 {into}/{need}',
       'level.next': '距下一级还需 {need} 经验',
+      'level.max': '已达最高等级 Lv.{level}，经验仍会累计',
       'stat.solved': '已解',
       'stat.avgScore': '平均分',
       'stat.hints': '提示次数',
@@ -277,7 +278,7 @@ window.__ModuleLoader__.load({
       'notice.reset': 'Profile reset; backup written to {backup}',
       'notice.resetFailed': 'Reset failed: {msg}',
       'onboard.title': 'Create your reverse-practice profile',
-      'onboard.desc': 'Once initialised you can start AI-authored practical problems: CTF reversing, software cracking, malware analysis, binary exploitation, APK reversing and cracking. Levels start at Lv.1 with no cap; experience is only paid for real, audited work.',
+      'onboard.desc': 'Once initialised you can start AI-authored practical problems: CTF reversing, software cracking, malware analysis, binary exploitation, APK reversing and cracking. Levels run from Lv.1 to Lv.999; experience is only paid for real, audited work.',
       'onboard.name': 'Your nickname',
       'onboard.placeholder': 'e.g. Reverser Lin',
       'onboard.init': 'Create profile',
@@ -294,6 +295,7 @@ window.__ModuleLoader__.load({
       'level.total': '{xp} experience in total',
       'level.into': 'This level {into}/{need}',
       'level.next': '{need} experience to the next level',
+      'level.max': 'Maximum level Lv.{level} reached; experience still accumulates',
       'stat.solved': 'Solved',
       'stat.avgScore': 'Average score',
       'stat.hints': 'Hints used',
@@ -808,11 +810,13 @@ window.__ModuleLoader__.load({
         h('div', { className: 'rm-hintline' }, t('onboard.aiHint')))
     }
 
-    function LevelCard({ t, profile }) {
+    function LevelCard({ t, profile, maxLevel = 999 }) {
       const need = num(profile.need)
       const into = num(profile.into)
       const xp = num(profile.xp)
-      const ratio = need > 0 ? into / need : 0
+      const level = num(profile.level, 1)
+      const atMax = level >= maxLevel
+      const ratio = atMax ? 1 : need > 0 ? into / need : 0
       const name = String(profile.name ?? '')
       const initial = name.trim().slice(0, 1).toUpperCase() || '?'
       return h('div', { className: 'rm-card rm-hero' },
@@ -820,15 +824,15 @@ window.__ModuleLoader__.load({
         h('div', { className: 'rm-who' },
           h('div', { className: 'rm-name' },
             name,
-            h(Chip, { tone: 'info' }, t('level.badge', { level: num(profile.level, 1), title: String(localized(profile.title, profile.titleEn) ?? '') }))),
+            h(Chip, { tone: 'info' }, t('level.badge', { level, title: String(localized(profile.title, profile.titleEn) ?? '') }))),
           h('div', { className: 'rm-motto' }, t('level.total', { xp })),
           h(Progress, { value: ratio }),
           h('div', { className: 'rm-hintline' },
-            t('level.into', { into, need }),
-            ' ｜ ',
-            t('level.next', { need: Math.max(0, need - into) }))),
+            atMax
+              ? t('level.max', { level: maxLevel })
+              : `${t('level.into', { into, need })} ｜ ${t('level.next', { need: Math.max(0, need - into) })}`)),
         h('div', { className: 'rm-levelbig' },
-          h('b', null, t('level.lv', { n: num(profile.level, 1) })),
+          h('b', null, t('level.lv', { n: level })),
           h('span', null, String(localized(profile.title, profile.titleEn) ?? ''))))
     }
 
@@ -838,6 +842,7 @@ window.__ModuleLoader__.load({
       const suggestion = asObject(data.suggestion)
       const rule = asObject(data.rule)
       const levels = asObject(data.levels)
+      const maxLevel = Math.max(1, Math.round(num(levels.maxLevel, 999)))
       const categories = asArray(data.categories)
       const difficulties = asArray(data.difficulties)
       const ladder = asArray(levels.ladder)
@@ -871,7 +876,7 @@ window.__ModuleLoader__.load({
         }
 
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
-        h(LevelCard, { t, profile }),
+        h(LevelCard, { t, profile, maxLevel }),
         h('div', { className: 'rm-stats' },
           h(StatTile, { value: String(num(stats.solved)), label: t('stat.solved') }),
           h(StatTile, { value: String(num(stats.avgScore)), label: t('stat.avgScore') }),

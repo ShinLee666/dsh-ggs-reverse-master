@@ -12,7 +12,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {
-  BASE_PROBLEM_XP, CATEGORIES, CURVE_DEFAULTS, DIFFICULTIES, EXTRA_TOOLS, LANGUAGES, LEVEL_RULE,
+  BASE_PROBLEM_XP, CATEGORIES, CURVE_DEFAULTS, DIFFICULTIES, EXTRA_TOOLS, LANGUAGES, LEVEL_RULE, MAX_LEVEL, MIN_LEVEL,
   STATE_VERSION, awardedXp, categoryById, categoryLabel, categoryRatings, difficultyByStars,
   hintMultiplier, languageById, levelAt, levelLadder, levelNeed, problemWorth, titleOf,
 } from './catalog.js'
@@ -173,7 +173,7 @@ export const CONFIG_SECTIONS = [
       { key: 'defaultDifficulty', label: '各方向起始星级', kind: 'number', min: 1, max: 5, hint: '每个方向评级的起点，也是还没有解题记录时的出题难度。', labelEn: 'Starting stars per direction', hintEn: 'Where every direction\'s rating starts, and the tier used before any solve record exists.' },
       { key: 'baseProblemXp', label: '基础经验（1★）', kind: 'number', min: 1, max: 1000, hint: '其余难度按 2.5 / 5 / 9 / 15 倍上涨。', labelEn: 'Base experience (1★)', hintEn: 'Higher tiers pay 2.5 / 5 / 9 / 15 times.' },
       { key: 'baseLevelXp', label: '1 级所需经验', kind: 'number', min: 1, max: 100000, labelEn: 'XP for level 1' },
-      { key: 'growth', label: '每级增长比例', kind: 'number', min: 1.01, max: 3, step: 0.01, hint: '升级需求 = 基础 × 比例^(等级-1)。', labelEn: 'Growth per level', hintEn: 'Requirement = base × ratio^(level-1).' },
+      { key: 'growth', label: '每级增长比例', kind: 'number', min: 1.01, max: 3, step: 0.01, hint: '升级需求 = 基础 × 比例^(等级-1)；等级范围为 Lv.1 至 Lv.999，满级后经验仍会累计。', labelEn: 'Growth per level', hintEn: 'Requirement = base × ratio^(level-1). Levels span Lv.1 to Lv.999; lifetime experience still accumulates at the cap.' },
       { key: 'hintDecay', label: '每次提示经验系数', kind: 'number', min: 0.1, max: 0.99, step: 0.01, labelEn: 'Hint factor per hint' },
       { key: 'hintFloor', label: '提示后经验下限', kind: 'number', min: 0.01, max: 1, step: 0.01, labelEn: 'Hinted reward floor' },
     ],
@@ -1096,6 +1096,8 @@ export class ArenaStore {
       version: this.state.version,
       profile,
       levels: {
+        minLevel: MIN_LEVEL,
+        maxLevel: MAX_LEVEL,
         baseLevelXp: rule.baseLevelXp,
         growth: rule.growth,
         ladder: levels,
@@ -1188,11 +1190,14 @@ export class ArenaStore {
       lines.push('档案：未创建（先执行 action=init_profile，昵称由用户提供）。')
     } else {
       const profile = view.profile
-      lines.push(`档案：${profile.name} ｜ Lv.${profile.level}「${profile.title}」 ｜ 经验 ${profile.xp}（本级 ${profile.into}/${profile.need}，距下一级 ${profile.need - profile.into}）`)
+      const progress = profile.nextLevelAt === null
+        ? `已达最高等级 Lv.${view.levels.maxLevel}，经验仍会累计`
+        : `本级 ${profile.into}/${profile.need}，距下一级 ${profile.need - profile.into}`
+      lines.push(`档案：${profile.name} ｜ Lv.${profile.level}「${profile.title}」 ｜ 经验 ${profile.xp}（${progress}）`)
       lines.push(`解题：已解 ${profile.solved} 题 ｜ 待解 ${profile.open} 题（其中未通过 ${profile.failed} 题可重交）｜ 平均 ${profile.avgScore} 分 ｜ 累计提示 ${profile.hintTotal} 次`)
     }
     const worths = view.difficulties.map(item => `${item.stars}★=${item.worth}`).join(' ')
-    lines.push(`经验规则：难度经验 ${worths}；每索要 1 次提示经验 ×${view.rule.hintDecay}（下限 ×${view.rule.hintFloor}）；等级需求 = ${view.levels.baseLevelXp} × ${view.levels.growth}^(等级-1)。`)
+    lines.push(`经验规则：难度经验 ${worths}；每索要 1 次提示经验 ×${view.rule.hintDecay}（下限 ×${view.rule.hintFloor}）；等级需求 = ${view.levels.baseLevelXp} × ${view.levels.growth}^(等级-1)，等级范围 Lv.${view.levels.minLevel}–Lv.${view.levels.maxLevel}。`)
     const suggestion = view.suggestion
     lines.push(`出题建议：${suggestion.difficulty}★ ${categoryLabel(suggestion.category)}（${suggestion.reason}${suggestion.categories.length > 0 ? ` 薄弱方向：${suggestion.categories.map(id => categoryLabel(id)).join('、')}` : ''}）`)
     const ratingLine = suggestion.byCategory.map(item => (

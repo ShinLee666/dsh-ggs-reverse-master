@@ -10,14 +10,14 @@
 
 <p align="center">
   The AI writes and compiles a real program for every problem; you break it, and the AI audits your work before paying experience.<br>
-  Six directions · 40+ languages · unlimited levels · a per-direction difficulty curve · bilingual UI
+  Six directions · 40+ languages · levels Lv.1–Lv.999 · a per-direction difficulty curve · bilingual UI
 </p>
 
 <p align="center">
   <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/stargazers"><img src="https://img.shields.io/github/stars/ShinLee666/dsh-ggs-reverse-master?style=social" alt="GitHub stars"></a>
   <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/releases"><img src="https://img.shields.io/github/v/release/ShinLee666/dsh-ggs-reverse-master?sort=semver" alt="Release"></a>
   <a href="https://github.com/ShinLee666/dsh-ggs-reverse-master/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ShinLee666/dsh-ggs-reverse-master" alt="License"></a>
-  <img src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4f46e5" alt="DSH version">
+  <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.4-4f46e5" alt="DSH version">
   <img src="https://img.shields.io/badge/platform-Web-0ea5e9" alt="Platform">
   <img src="https://img.shields.io/badge/i18n-%E4%B8%AD%E6%96%87%20%2F%20English-0ea5e9" alt="i18n">
   <a href="https://shinlee666.github.io/dsh-ggs-reverse-master/index.json"><img src="https://img.shields.io/badge/index-Live-22c55e" alt="Plugin index"></a>
@@ -53,7 +53,7 @@ This plugin hands that work to the AI — and makes it impossible for the model 
 
 ## Quick start
 
-Requires DeepSeek Harness `>= 0.2.2-rc.5` and an available AI session (the model in the current session writes, hints and grades).
+Requires DeepSeek Harness `^0.3.0-rc.4` and an available AI session (the model in the current session writes, hints and grades).
 
 **Option 1 — install from the plugin index (recommended)**
 
@@ -106,7 +106,7 @@ Restart or refresh the page afterwards; the **Reverse practice** entry appears i
 - Five difficulty tiers worth **10 / 25 / 50 / 90 / 150** experience.
 - **The curve is per direction**: each starts at the default tier; roughly 2 qualifying solves at that tier (90+ counts 1, 80–89 counts 0.82, 70–79 counts 0.6, hinted solves count less) earn one star, and about 2 failures at the current tier cost one. Both counts are configurable under Toolchain → Difficulty curve.
 - Payout = full reward × score ratio × hint factor (×0.78 per hint, floor ×0.15).
-- Level L needs `100 × 1.22^(L-1)` experience with no cap; titles climb from "Reverse Apprentice" to "Reverse Myth".
+- Levels run from **Lv.1 to Lv.999**: level L needs `100 × 1.22^(L-1)` experience, Lv.999 is the cap, and lifetime experience still accumulates there. Titles follow cultivation realms, with each later realm spanning more levels: Qi Refining (Lv.1–9) → Foundation Establishment (Lv.10–29) → Golden Core (Lv.30–65) → Nascent Soul (Lv.66–120) → Spirit Transformation (Lv.121–200) → Void Refinement (Lv.201–310) → Body Integration (Lv.311–460) → Mahayana (Lv.461–680) → Tribulation Transcendence (Lv.681–999).
 - Re-submitting the same problem only tops up the difference, so the score cannot be farmed.
 
 ### Languages and toolchain
@@ -151,7 +151,7 @@ dsh-ggs-reverse-master/
 
 ## Compatibility and limits
 
-- Requires DSH `>= 0.2.2-rc.5`; works in the desktop and Web builds.
+- Requires DSH `^0.3.0-rc.4` (adapted to the 0.3.0-rc.4 Connection RPC and Client session interfaces); works in the desktop and Web builds.
 - Authoring and grading depend on the current session's model; a stronger model writes better problems.
 - You install the compilers and reversing tools yourself; pwn problems need the VM, which the plugin can only start.
 - Malware samples stay inside the trust folder and are never executed on the host.

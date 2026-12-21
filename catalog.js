@@ -296,20 +296,26 @@ export function categoryRatings(input = {}) {
   })
 }
 
+/** Inclusive level range. Lv.999 is the terminal level. */
+export const MIN_LEVEL = 1
+export const MAX_LEVEL = 999
+
 /**
- * Level-title ladder. Levels have no upper bound: a level past the last tier
- * keeps the last title, which is what "无上限" means for the称号.
+ * Level-title ladder themed after cultivation realms. The progression starts
+ * at 炼气期 (Lv.1), climbs through the mortal realms, and is capped at Lv.999
+ * with 渡劫期 as the final title. Each successive realm spans more levels than
+ * the previous one.
  */
 export const TITLE_TIERS = [
-  { min: 1, max: 2, title: '逆向学徒', en: 'Reverse Apprentice' },
-  { min: 3, max: 5, title: '逆向新锐', en: 'Rising Reverser' },
-  { min: 6, max: 8, title: '逆向好手', en: 'Skilled Reverser' },
-  { min: 9, max: 12, title: '逆向老手', en: 'Veteran Reverser' },
-  { min: 13, max: 16, title: '逆向专家', en: 'Reverse Expert' },
-  { min: 17, max: 21, title: '逆向大师', en: 'Reverse Master' },
-  { min: 22, max: 28, title: '逆向宗师', en: 'Reverse Grandmaster' },
-  { min: 29, max: 36, title: '逆向传说', en: 'Living Legend' },
-  { min: 37, max: 2147483, title: '逆向神话', en: 'Reverse Myth' },
+  { min: 1, max: 9, title: '炼气期', en: 'Qi Refining' },
+  { min: 10, max: 29, title: '筑基期', en: 'Foundation Establishment' },
+  { min: 30, max: 65, title: '金丹期', en: 'Golden Core' },
+  { min: 66, max: 120, title: '元婴期', en: 'Nascent Soul' },
+  { min: 121, max: 200, title: '化神期', en: 'Spirit Transformation' },
+  { min: 201, max: 310, title: '炼虚期', en: 'Void Refinement' },
+  { min: 311, max: 460, title: '合体期', en: 'Body Integration' },
+  { min: 461, max: 680, title: '大乘期', en: 'Mahayana' },
+  { min: 681, max: MAX_LEVEL, title: '渡劫期', en: 'Tribulation Transcendence' },
 ]
 
 /**
@@ -318,7 +324,8 @@ export const TITLE_TIERS = [
  * @param {'zh'|'en'} [lang] - display language.
  */
 export function titleOf(level, lang = 'zh') {
-  const value = Math.max(1, Math.round(Number(level) || 1))
+  const requested = Number.isFinite(Number(level)) ? Math.round(Number(level)) : MIN_LEVEL
+  const value = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, requested))
   const tier = TITLE_TIERS.find(item => value >= item.min && value <= item.max) ?? TITLE_TIERS[TITLE_TIERS.length - 1]
   return lang === 'en' ? tier.en : tier.title
 }
@@ -330,38 +337,47 @@ export const LEVEL_RULE = { baseLevelXp: 100, growth: 1.22 }
 export function levelNeed(level, rule = LEVEL_RULE) {
   const base = Number(rule.baseLevelXp) > 0 ? Number(rule.baseLevelXp) : LEVEL_RULE.baseLevelXp
   const growth = Number(rule.growth) > 1.0001 ? Number(rule.growth) : LEVEL_RULE.growth
-  const index = Math.max(0, Math.round(Number(level) || 1) - 1)
+  const requested = Number.isFinite(Number(level)) ? Math.round(Number(level)) : MIN_LEVEL
+  const index = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, requested)) - 1
   return Math.max(1, Math.round(base * Math.pow(growth, index)))
 }
 
 /**
  * Resolve a lifetime experience total into level, title and progress.
+ *
+ * The returned level never exceeds Lv.999. At the cap `nextLevelAt` is null
+ * and `progress` is 1; lifetime experience and the excess `into` are still
+ * reported, but no level beyond 999 is derived.
  * @param {number} xp - lifetime experience.
  * @param {object} [rule] - baseLevelXp and growth ratio.
- * @returns {{level:number, title:string, into:number, need:number, nextLevelAt:number, progress:number}} derived level.
+ * @returns {{level:number, title:string, into:number, need:number, nextLevelAt:number|null, progress:number}} derived level.
  */
 export function levelAt(xp, rule = LEVEL_RULE) {
-  const total = Math.max(0, Math.floor(Number(xp) || 0))
+  const xpNumber = Number(xp)
+  const total = xpNumber === Number.POSITIVE_INFINITY
+    ? Number.MAX_VALUE
+    : Number.isFinite(xpNumber) && xpNumber > 0 ? Math.floor(xpNumber) : 0
   const growth = Number(rule.growth) > 1.0001 ? Number(rule.growth) : LEVEL_RULE.growth
   const base = Number(rule.baseLevelXp) > 0 ? Number(rule.baseLevelXp) : LEVEL_RULE.baseLevelXp
   let level = 1
   let into = total
   let need = Math.max(1, Math.round(base))
-  // The requirement grows geometrically, so the loop ends in a few hundred
-  // steps even for absurd totals; the bound only guards a corrupt document.
-  while (level < 5000 && into >= need) {
+  // The requirement grows geometrically, so the loop needs at most 998 steps
+  // and never derives a level beyond the cap.
+  while (level < MAX_LEVEL && into >= need) {
     into -= need
     level += 1
     need = Math.max(1, Math.round(base * Math.pow(growth, level - 1)))
   }
+  const atMax = level === MAX_LEVEL
   return {
     level,
     title: titleOf(level),
     titleEn: titleOf(level, 'en'),
     into,
     need,
-    nextLevelAt: total + (need - into),
-    progress: need > 0 ? Math.min(1, into / need) : 0,
+    nextLevelAt: atMax ? null : total + (need - into),
+    progress: atMax ? 1 : need > 0 ? Math.min(1, into / need) : 0,
   }
 }
 
@@ -374,10 +390,12 @@ export function levelAt(xp, rule = LEVEL_RULE) {
  */
 export function levelLadder(rule, from, count = 8) {
   const rows = []
+  const requested = Number.isFinite(Number(from)) ? Math.round(Number(from)) : MIN_LEVEL
+  const start = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, requested))
+  const wanted = Number.isFinite(Number(count)) ? Math.max(0, Math.floor(Number(count))) : 8
   let cumulative = 0
-  for (let level = 1; level < from; level += 1) cumulative += levelNeed(level, rule)
-  for (let index = 0; index < count; index += 1) {
-    const level = from + index
+  for (let level = MIN_LEVEL; level < start; level += 1) cumulative += levelNeed(level, rule)
+  for (let level = start; level <= MAX_LEVEL && rows.length < wanted; level += 1) {
     const need = levelNeed(level, rule)
     rows.push({ level, title: titleOf(level), titleEn: titleOf(level, 'en'), need, from: cumulative })
     cumulative += need

@@ -13,7 +13,7 @@ import path from 'node:path'
 import { promises as fs } from 'node:fs'
 import { spawn } from 'node:child_process'
 import {
-  CATEGORIES, DIFFICULTIES, LANGUAGES, categoryById, categoryLabel, languageById,
+  CATEGORIES, DIFFICULTIES, LANGUAGES, MAX_LEVEL, categoryById, categoryLabel, languageById,
 } from './catalog.js'
 import {
   ArenaStore, CONFIG_KEYS, inspectPath, findExecutable, findExecutableDeep,
@@ -37,7 +37,7 @@ const ACTIONS = [
 const ACTION_HELP = `动作（action）取值：${ACTIONS.join(' / ')}`
 
 /** The tool's full authoring protocol, shipped as its model-facing description. */
-const TOOL_DESCRIPTION = `驱动「逆向练习场」：AI 出题、真实编译、真实审计、按难度与提示发放经验；这是档案、经验、题目、提示与工具链配置的唯一写入入口。
+const TOOL_DESCRIPTION = `驱动「逆向练习场」：AI 出题、真实编译、真实审计、按难度与提示发放经验；这是档案、经验、题目、提示与工具链配置的唯一写入入口。等级范围为 Lv.1-Lv.999，满级后经验仍会累计。
 
 出题协议（严格遵守，不允许跳步）：
 1. 先 action=get_profile 读取档案、等级、经验规则、待解题目、「出题建议」与「方向星级」——六个方向（ctf/crack/malware/pwn/apk_reverse/apk_crack）各有独立的当前星级与升星进度。必须按目标方向的星级出题，不要把某个方向（或历史最高）的星数套到其他方向：CTF 能做 4★ 不代表 pwn 也要出 4★。
@@ -48,7 +48,7 @@ const TOOL_DESCRIPTION = `驱动「逆向练习场」：AI 出题、真实编译
 6. 环境规则：malware 题必须先用 save_config 配置恶意样本信任区（trustDir），并把样本编译进该目录，工具会强制校验；pwn 题在 VMware 的 pwn-vm 虚拟机内运行（虚拟机路径与账号由用户在工具链页配置，用 launch app=vmware 启动），不要把漏洞靶标导出到宿主机执行；apk 题可用模拟器与 adb（launch app=emulator / adb）。**宿主没有的编译工具链放在虚拟机里用**：汇编（NASM）在 Kali 虚拟机内编译（launch app=kali，账号由配置提供），把 .asm 源码与编译命令交给用户在 Kali 里执行（nasm -f elf64 -o app.o main.asm && ld -o app app.o），产物留在虚拟机内或再取回宿主机；check_env 会把这类语言标成「虚拟机内可用」，不要再追问宿主路径。
 7. 工具链缺失时（check_env 显示 ready=false 且不在「虚拟机内可用」里）：**向用户提问**要安装路径或让其安装，用户给出路径后用 save_config 保存到对应键（tc_<语言id> 或 idaPath/ghidraPath/x64dbgPath/apktoolPath/jadxPath/fridaPath 等），再 check_env 复验。
 8. 提示：学生要提示时调用 action=hint（problemId + note），工具会记录次数并返回降低后的经验系数；**每多要一次提示，这题的经验都会变少**。把该次提示讲清楚，但不要一次给完整答案。
-9. 评分：学生提交后必须真实审计——编译/运行其源码，或在虚拟机/模拟器里实际验证逆向结果，然后 action=grade（problemId、score 0-100、audit 写清验证过程、feedback 讲评），经验由工具按「难度价值 × 得分比例 × 提示系数」计算，**绝不在正文里自己算经验或宣布升级**。60 分及格；未及格可重交，工具只补差额经验。评分后按该方向的新星级继续，不要直接把其他方向也提高一档。
+9. 评分：学生提交后必须真实审计——编译/运行其源码，或在虚拟机/模拟器里实际验证逆向结果，然后 action=grade（problemId、score 0-100、audit 写清验证过程、feedback 讲评），经验由工具按「难度价值 × 得分比例 × 提示系数」计算，**绝不在正文里自己算经验或宣布升级**。60 分及格；未及格可重交，工具只补差额经验。等级最高 Lv.${MAX_LEVEL}；评分后按该方向的新星级继续，不要直接把其他方向也提高一档。
 10. 只有学生档案、题目、经验能通过本工具写入；不要手工编辑 state.json。
 
 ${ACTION_HELP}。
@@ -371,6 +371,11 @@ async function runAction(store, args, logger) {
       const levelLine = result.leveledUp && result.after !== null
         ? `\n升级！Lv.${result.before.level}「${result.before.title}」→ Lv.${result.after.level}「${result.after.title}」。`
         : ''
+      const levelStatus = result.after === null
+        ? ''
+        : result.after.nextLevelAt === null
+          ? `当前 Lv.${result.after.level}「${result.after.title}」｜ 经验 ${result.after.xp}（已达最高等级 Lv.${MAX_LEVEL}，经验仍会累计）${levelLine}`
+          : `当前 Lv.${result.after.level}「${result.after.title}」｜ 经验 ${result.after.xp}（本级 ${result.after.into}/${result.after.need}）${levelLine}`
       const hintLine = problem.hintCount > 0
         ? `本题索要提示 ${problem.hintCount} 次，经验系数 ×${result.multiplier.toFixed(2)}。`
         : '本题未索要提示，全额结算。'
@@ -382,7 +387,7 @@ async function runAction(store, args, logger) {
         `评分完成：「${problem.title}」${result.score} 分，状态 ${problem.status === 'solved' ? '已解出' : '未通过（可重交）'}。`,
         `本次经验 +${result.delta} XP（满分 ${problem.worth}，按分数与提示折算后应得 ${result.xp}，已发放 ${problem.xpAwarded - result.delta}，补差额 ${result.delta}）。`,
         hintLine,
-        result.after !== null ? `当前 Lv.${result.after.level}「${result.after.title}」｜ 经验 ${result.after.xp}（本级 ${result.after.into}/${result.after.need}）${levelLine}` : '',
+        levelStatus,
         ratingLine,
         result.problem.status === 'solved'
           ? '这题已收进解题记录。下一步按各方向的星级继续；一个方向的高分或失手只影响这个方向。'
@@ -545,25 +550,6 @@ function rpcHandler(store, logger) {
   }
 }
 
-/** Read a bounded JSON request body from a node:http request. */
-function readRequestBody(request, limitBytes = 2 * 1024 * 1024) {
-  return new Promise((resolve, reject) => {
-    const chunks = []
-    let size = 0
-    request.on('data', (chunk) => {
-      size += chunk.length
-      if (size > limitBytes) {
-        reject(new Error('请求体过大'))
-        request.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-    request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
-    request.on('error', reject)
-  })
-}
-
 /** Append one line to the arena diagnostic log, never throwing. */
 async function diagnose(store, line) {
   try {
@@ -603,67 +589,38 @@ export async function apply(ctx, config) {
         '## 逆向练习场',
         '本部署安装了「逆向练习场」插件：侧栏「逆向练习」页面展示学习者档案、等级称号、经验曲线、题目与解题记录、程序库与工具链配置，数据由 reverse_master 工具维护。',
         '当用户想练逆向、破解、恶意代码分析、漏洞挖掘、APK 逆向或破解时：先调用 reverse_master action=get_profile 读取档案、各方向当前星级与解题记录，再按工具描述出题——各方向独立评级，按目标方向的星级出题，真实写出并编译程序、登记程序与题目、按提示降权、真实审计后再评分。',
-        '用户指定方向或难度时，用 action=get_profile category=<方向> difficulty=<1-5> 记录一次性偏好（用户说恢复自动则 clearPreference=true）；经验只能由 reverse_master 的 grade 发放，绝不在正文里自行编造经验、等级或升级；难度按方向平滑上涨，不要一次跳多档。',
+        '用户指定方向或难度时，用 action=get_profile category=<方向> difficulty=<1-5> 记录一次性偏好（用户说恢复自动则 clearPreference=true）；经验只能由 reverse_master 的 grade 发放，绝不在正文里自行编造经验、等级或升级；等级范围 Lv.1–Lv.999，满级后经验仍会累计；难度按方向平滑上涨，不要一次跳多档。',
         '恶意样本必须编译到配置的信任区目录；二进制漏洞挖掘题在 VMware 的 pwn-vm 虚拟机内进行；宿主没有的编译器（如 NASM 汇编）在 Kali 虚拟机内使用，用 launch app=kali 启动；缺工具链时先问用户要路径再用 save_config 保存。',
       ].join('\n'),
     }), 'reverse-master: prompt section')
   })
 
-  // Own the browser transport instead of borrowing Connection's generic
-  // channel registry: the page posts a client-request envelope to
-  // `/reverse-master/<endpoint>` and receives a server-response envelope,
-  // the same wire shape `ctx.connection.rpc.call()` produces.
-  ctx.inject(['connection', 'webServer'], (webCtx) => {
-    const handler = rpcHandler(store, logger)
-    const route = {
-      kind: 'prefix',
-      path: CHANNEL,
-      handler: async (request, response) => {
-        const admission = webCtx.connection.admit(request)
-        if ('rejection' in admission) {
-          response.writeHead(admission.rejection)
-          response.end(admission.rejection === 401 ? 'unauthorized' : 'forbidden')
-          return
+  // DSH owns authentication, request decoding and response envelopes for a
+  // registered Connection RPC channel. The Client calls the same channel via
+  // `ctx.connection.rpc.call('/reverse-master', endpoint, payload)`.
+  ctx.inject(['connection'], (rpcCtx) => {
+    const handle = rpcHandler(store, logger)
+    rpcCtx.connection.rpc.handle(CHANNEL, async (endpoint, payload, signal, peer) => {
+      if (peer?.principal?.kind !== 'owner') {
+        return {
+          ok: false,
+          error: { code: 'reverse-master/forbidden', message: '逆向练习场只允许所有者访问。', details: {} },
         }
-        if (request.method !== 'POST') {
-          response.writeHead(404)
-          response.end('not found')
-          return
+      }
+      if (signal?.aborted) {
+        return {
+          ok: false,
+          error: { code: 'reverse-master/aborted', message: '请求已取消。', details: {} },
         }
-        let message
-        try {
-          message = JSON.parse(await readRequestBody(request))
-        } catch (error) {
-          response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' })
-          response.end(`bad request: ${errorMessage(error)}`)
-          return
-        }
-        const rpcId = typeof message?.rpcId === 'string' ? message.rpcId : 'invalid-request'
-        const endpoint = typeof message?.method === 'string' ? message.method : ''
-        let result
-        try {
-          result = await handler(endpoint, message?.payload ?? {}, request, admission.peer)
-        } catch (error) {
-          result = { ok: false, error: { code: 'reverse-master/internal', message: errorMessage(error), details: {} } }
-        }
-        const body = JSON.stringify({ type: 'server-response', rpcId, result })
-        response.writeHead(200, {
-          'content-type': 'application/json; charset=utf-8',
-          'cache-control': 'no-store',
-        })
-        response.end(body)
-      },
-    }
-    webCtx.effect(() => {
-      const dispose = webCtx.webServer.register(route)
-      void diagnose(store, `route registered: ${CHANNEL}`)
-      return dispose
-    }, 'reverse-master: browser RPC channel')
+      }
+      return handle(endpoint, payload)
+    })
+    void diagnose(store, `rpc channel registered: ${CHANNEL}`)
   })
 }
 
 /** Re-exported for the page's static lists (kept out of the client bundle). */
-export { CATEGORIES, DIFFICULTIES, LANGUAGES, categoryLabel, languageById }
+export { CATEGORIES, DIFFICULTIES, LANGUAGES, MAX_LEVEL, categoryLabel, languageById }
 
 /** Exported for host-side tests; the agent tool is the normal entry point. */
 export { runAction }
